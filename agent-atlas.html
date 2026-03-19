@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Zero — System Atlas</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #0a0a1a;
+  color: #e0e0e0;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+}
+
+#bg-canvas {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#graph-container {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 1;
+}
+
+svg { width: 100%; height: 100%; }
+
+/* Glassmorphism base */
+.glass {
+  background: rgba(15, 15, 35, 0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+/* Top bar */
+#top-bar {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  max-width: 95vw;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+#top-bar h1 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, #FFD700, #FF4444, #4488FF, #00CED1, #44BB44, #BB44FF);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-right: 10px;
+  white-space: nowrap;
+}
+
+.separator {
+  width: 1px;
+  height: 24px;
+  background: rgba(255,255,255,0.15);
+  margin: 0 4px;
+}
+
+#search-box {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 8px;
+  padding: 6px 12px;
+  color: #e0e0e0;
+  font-size: 13px;
+  font-family: 'Inter', sans-serif;
+  outline: none;
+  width: 180px;
+  transition: all 0.3s;
+}
+#search-box:focus {
+  border-color: rgba(255,255,255,0.3);
+  background: rgba(255,255,255,0.1);
+  width: 220px;
+}
+#search-box::placeholder { color: rgba(255,255,255,0.3); }
+
+.btn {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 8px;
+  padding: 6px 14px;
+  color: #ccc;
+  font-size: 12px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s;
+  white-space: nowrap;
+}
+.btn:hover {
+  background: rgba(255,255,255,0.12);
+  color: #fff;
+  border-color: rgba(255,255,255,0.25);
+}
+.btn.active {
+  background: rgba(255,255,255,0.15);
+  color: #fff;
+  border-color: rgba(255,255,255,0.3);
+}
+.btn-cascade {
+  border-color: rgba(187, 68, 255, 0.3);
+  color: #d0a0ff;
+}
+.btn-cascade:hover {
+  background: rgba(187, 68, 255, 0.15);
+  border-color: rgba(187, 68, 255, 0.5);
+  color: #e0c0ff;
+}
+.btn-cascade.playing {
+  background: rgba(187, 68, 255, 0.25);
+  border-color: rgba(187, 68, 255, 0.6);
+  color: #fff;
+  animation: pulse-btn 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-btn {
+  0%, 100% { box-shadow: 0 0 8px rgba(187, 68, 255, 0.2); }
+  50% { box-shadow: 0 0 16px rgba(187, 68, 255, 0.5); }
+}
+
+/* Legend */
+#legend {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  z-index: 100;
+  padding: 16px 20px;
+  min-width: 180px;
+}
+#legend h3 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.5);
+  margin-bottom: 10px;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: rgba(255,255,255,0.7);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.legend-item:hover { color: #fff; }
+.legend-item.dimmed { opacity: 0.3; }
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.legend-line {
+  width: 20px;
+  height: 2px;
+  flex-shrink: 0;
+  margin-top: 10px;
+  margin-bottom: 4px;
+}
+
+/* Sidebar */
+#sidebar {
+  position: fixed;
+  top: 80px;
+  right: -380px;
+  width: 360px;
+  max-height: calc(100vh - 100px);
+  z-index: 100;
+  padding: 24px;
+  overflow-y: auto;
+  transition: right 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+#sidebar.open { right: 20px; }
+#sidebar-close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.5);
+  font-size: 20px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+#sidebar-close:hover { color: #fff; }
+
+#sidebar h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+#sidebar .agent-id {
+  font-size: 11px;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  color: rgba(255,255,255,0.4);
+  margin-bottom: 16px;
+}
+.sidebar-section {
+  margin-bottom: 16px;
+}
+.sidebar-section h4 {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.4);
+  margin-bottom: 6px;
+}
+.sidebar-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-right: 4px;
+  margin-bottom: 4px;
+}
+.sidebar-list {
+  list-style: none;
+  padding: 0;
+}
+.sidebar-list li {
+  font-size: 12px;
+  padding: 4px 0;
+  color: rgba(255,255,255,0.7);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.sidebar-list li:hover { color: #fff; }
+.sidebar-list li::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.sidebar-list.delegates li::before { background: #FF4444; }
+.sidebar-list.reports li::before { background: #4488FF; }
+.sidebar-list.domain-refs li::before { background: #FF8800; }
+
+.tier-info {
+  font-size: 11px;
+  line-height: 1.6;
+  color: rgba(255,255,255,0.5);
+  border-left: 2px solid rgba(255,255,255,0.1);
+  padding-left: 10px;
+  margin-top: 6px;
+}
+
+/* About panel */
+#about-panel {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 100;
+  padding: 16px 20px;
+  max-width: 300px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgba(255,255,255,0.6);
+  transition: opacity 0.3s;
+}
+#about-panel h3 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.5);
+  margin-bottom: 8px;
+}
+#about-panel.hidden { opacity: 0; pointer-events: none; }
+
+/* Tooltip */
+.edge-tooltip {
+  position: absolute;
+  background: rgba(10, 10, 30, 0.9);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: #ccc;
+  pointer-events: none;
+  z-index: 200;
+  opacity: 0;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+
+/* Node glow filter */
+.node-glow { filter: url(#glow); }
+
+/* Scrollbar */
+#sidebar::-webkit-scrollbar { width: 4px; }
+#sidebar::-webkit-scrollbar-track { background: transparent; }
+#sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+
+/* Responsive */
+@media (max-width: 768px) {
+  #top-bar { padding: 8px 12px; gap: 6px; }
+  #top-bar h1 { font-size: 12px; }
+  #search-box { width: 120px; }
+  .btn { padding: 5px 10px; font-size: 11px; }
+  #sidebar { width: 300px; }
+  #sidebar.open { right: 10px; }
+  #legend { padding: 12px 14px; }
+  #about-panel { display: none; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div id="graph-container"></div>
+
+<div id="top-bar" class="glass">
+  <h1>Agent Zero — System Atlas</h1>
+  <div class="separator"></div>
+  <input type="text" id="search-box" placeholder="Search agents...">
+  <div class="separator"></div>
+  <button class="btn active" id="btn-force" onclick="setLayout('force')">Force</button>
+  <button class="btn" id="btn-hierarchy" onclick="setLayout('hierarchy')">Hierarchy</button>
+  <button class="btn" id="btn-radial" onclick="setLayout('radial')">Radial</button>
+  <div class="separator"></div>
+  <button class="btn btn-cascade" id="btn-pipeline" onclick="playCascade('pipeline')">Full Pipeline</button>
+  <button class="btn btn-cascade" id="btn-complete" onclick="playCascade('complete')">Experiment Complete</button>
+  <button class="btn btn-cascade" id="btn-handoff" onclick="playCascade('handoff')">Cross-Pillar Handoff</button>
+</div>
+
+<div id="legend" class="glass">
+  <h3>Pillars</h3>
+  <div class="legend-item" data-pillar="P0" onclick="togglePillar('P0')"><div class="legend-dot" style="background:#FFD700;box-shadow:0 0 6px #FFD700"></div>P0 Governance</div>
+  <div class="legend-item" data-pillar="P1" onclick="togglePillar('P1')"><div class="legend-dot" style="background:#FF4444;box-shadow:0 0 6px #FF4444"></div>P1 Math/Theory</div>
+  <div class="legend-item" data-pillar="P2" onclick="togglePillar('P2')"><div class="legend-dot" style="background:#4488FF;box-shadow:0 0 6px #4488FF"></div>P2 Experimental</div>
+  <div class="legend-item" data-pillar="P3" onclick="togglePillar('P3')"><div class="legend-dot" style="background:#00CED1;box-shadow:0 0 6px #00CED1"></div>P3 Compute</div>
+  <div class="legend-item" data-pillar="P4" onclick="togglePillar('P4')"><div class="legend-dot" style="background:#44BB44;box-shadow:0 0 6px #44BB44"></div>P4 Application</div>
+  <div class="legend-item" data-pillar="P5" onclick="togglePillar('P5')"><div class="legend-dot" style="background:#BBBB22;box-shadow:0 0 6px #BBBB22"></div>P5 Services</div>
+  <div class="legend-item" data-pillar="GAUGE" onclick="togglePillar('GAUGE')"><div class="legend-dot" style="background:#BB44FF;box-shadow:0 0 6px #BB44FF"></div>GAUGE Council</div>
+  <div class="legend-item" data-pillar="DOMAIN" onclick="togglePillar('DOMAIN')"><div class="legend-dot" style="background:#FF8800;box-shadow:0 0 6px #FF8800"></div>Domains</div>
+  <div style="margin-top:12px"></div>
+  <h3>Edges</h3>
+  <div class="legend-item"><div style="width:20px;height:2px;background:rgba(255,255,255,0.25);flex-shrink:0"></div>Delegates to</div>
+  <div class="legend-item"><div style="width:20px;height:2px;background:rgba(255,136,0,0.4);flex-shrink:0;border-top:1px dashed rgba(255,136,0,0.6)"></div>Domain ref</div>
+  <div style="margin-top:12px"></div>
+  <h3>Node Size</h3>
+  <div class="legend-item"><div class="legend-dot" style="width:14px;height:14px;background:rgba(255,255,255,0.3)"></div>Lead</div>
+  <div class="legend-item"><div class="legend-dot" style="width:10px;height:10px;background:rgba(255,255,255,0.3)"></div>Member / Specialist</div>
+  <div class="legend-item"><div class="legend-dot" style="width:7px;height:7px;background:rgba(255,255,255,0.3)"></div>Leaf / Data</div>
+</div>
+
+<div id="sidebar" class="glass">
+  <button id="sidebar-close" onclick="closeSidebar()">&times;</button>
+  <h2 id="sidebar-name">—</h2>
+  <div class="agent-id" id="sidebar-id">—</div>
+  <div class="sidebar-section">
+    <h4>Pillar &amp; Role</h4>
+    <span class="sidebar-badge" id="sidebar-pillar">—</span>
+    <span class="sidebar-badge" id="sidebar-role" style="background:rgba(255,255,255,0.08)">—</span>
+  </div>
+  <div class="sidebar-section" id="sidebar-tier-section" style="display:none">
+    <h4>Pipeline Tier</h4>
+    <div class="tier-info" id="sidebar-tier"></div>
+  </div>
+  <div class="sidebar-section" id="sidebar-delegates-section">
+    <h4>Delegates To</h4>
+    <ul class="sidebar-list delegates" id="sidebar-delegates"></ul>
+  </div>
+  <div class="sidebar-section" id="sidebar-reports-section">
+    <h4>Receives From</h4>
+    <ul class="sidebar-list reports" id="sidebar-reports"></ul>
+  </div>
+  <div class="sidebar-section" id="sidebar-domains-section" style="display:none">
+    <h4>Domain References</h4>
+    <ul class="sidebar-list domain-refs" id="sidebar-domains"></ul>
+  </div>
+</div>
+
+<div id="about-panel" class="glass">
+  <h3>About</h3>
+  56 agents across 6 pillars coordinated by Agent Zero. Delegation flows down, reports flow up. Cross-pillar handoffs transfer work between pillar leads.
+</div>
+
+<div class="edge-tooltip" id="edge-tooltip"></div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+const COLORS = {
+  P0: '#FFD700', P1: '#FF4444', P2: '#4488FF', P3: '#00CED1',
+  P4: '#44BB44', P5: '#BBBB22', GAUGE: '#BB44FF', DOMAIN: '#FF8800'
+};
+const PILLAR_NAMES = {
+  P0: 'Governance', P1: 'Math/Theory', P2: 'Experimental', P3: 'Compute',
+  P4: 'Application', P5: 'Services', GAUGE: 'GAUGE Council', DOMAIN: 'Domains'
+};
+const ROLE_RADIUS = { lead: 18, specialist: 11, member: 11, leaf: 7, data: 7 };
+
+const nodesData = [
+  {id:"agent-zero", pillar:"P0", role:"lead", label:"Governance"},
+  {id:"logician", pillar:"P1", role:"lead", label:"Math Lead"},
+  {id:"logician-sn", pillar:"P1", role:"specialist", label:"S_n Groups"},
+  {id:"logician-kg", pillar:"P1", role:"specialist", label:"Knowledge Graphs"},
+  {id:"logician-mol", pillar:"P1", role:"specialist", label:"Molecular"},
+  {id:"logician-sql", pillar:"P1", role:"specialist", label:"Text-to-SQL"},
+  {id:"logician-dl", pillar:"P1", role:"specialist", label:"Description Logic"},
+  {id:"ltta", pillar:"P1", role:"member", label:"Lead Test Theory"},
+  {id:"ltta-sn", pillar:"P1", role:"leaf", label:"Test S_n"},
+  {id:"ltta-kg", pillar:"P1", role:"leaf", label:"Test KG"},
+  {id:"ltta-mol", pillar:"P1", role:"leaf", label:"Test Mol"},
+  {id:"ltta-sql", pillar:"P1", role:"leaf", label:"Test SQL"},
+  {id:"ltta-dl", pillar:"P1", role:"leaf", label:"Test DL"},
+  {id:"logician-planner", pillar:"P1", role:"member", label:"Hypothesis Planning"},
+  {id:"proposal-agent", pillar:"P1", role:"member", label:"Proposal Agent"},
+  {id:"feedback-loop", pillar:"P1", role:"member", label:"Plan-Theory-Test Loop"},
+  {id:"squad-lead", pillar:"P2", role:"lead", label:"Experiment Lead"},
+  {id:"experimentalist-sn", pillar:"P2", role:"specialist", label:"Exp S_n"},
+  {id:"experimentalist-kg", pillar:"P2", role:"specialist", label:"Exp KG"},
+  {id:"experimentalist-mol", pillar:"P2", role:"specialist", label:"Exp Mol"},
+  {id:"experimentalist-sql", pillar:"P2", role:"specialist", label:"Exp SQL"},
+  {id:"experimentalist-dl", pillar:"P2", role:"specialist", label:"Exp DL"},
+  {id:"dev-optimizer", pillar:"P2", role:"member", label:"Code Review"},
+  {id:"test-runner", pillar:"P2", role:"member", label:"Test Runner"},
+  {id:"compliance-checker", pillar:"P2", role:"member", label:"Compliance Check"},
+  {id:"pipeline-runner", pillar:"P3", role:"lead", label:"Compute Lead"},
+  {id:"pod-manager", pillar:"P3", role:"member", label:"Pod Manager"},
+  {id:"health-monitor", pillar:"P3", role:"member", label:"Health Monitor"},
+  {id:"debugger", pillar:"P3", role:"member", label:"Debugger"},
+  {id:"env-manager", pillar:"P3", role:"member", label:"Env Manager"},
+  {id:"safety-gate", pillar:"P3", role:"member", label:"Safety Gate"},
+  {id:"notification-hub", pillar:"P3", role:"leaf", label:"Notifications"},
+  {id:"compliance-auditor", pillar:"P3", role:"leaf", label:"Audit Trail"},
+  {id:"tools-mapper", pillar:"P3", role:"leaf", label:"Tool Mapper"},
+  {id:"application-lead", pillar:"P4", role:"lead", label:"Application Lead"},
+  {id:"benchmark-runner", pillar:"P4", role:"member", label:"Benchmark Runner"},
+  {id:"paper-drafter", pillar:"P4", role:"member", label:"Paper Drafter"},
+  {id:"presentation-builder", pillar:"P4", role:"member", label:"Presentation Builder"},
+  {id:"services-lead", pillar:"P5", role:"lead", label:"Services Lead"},
+  {id:"research-writer", pillar:"P5", role:"member", label:"Research Writer"},
+  {id:"blog-writer", pillar:"P5", role:"member", label:"Blog Writer"},
+  {id:"proofreader", pillar:"P5", role:"member", label:"Proofreader"},
+  {id:"diagram-creator", pillar:"P5", role:"member", label:"Diagram Creator"},
+  {id:"graph-plotter", pillar:"P5", role:"member", label:"Graph Plotter"},
+  {id:"figure-exporter", pillar:"P5", role:"leaf", label:"Figure Exporter"},
+  {id:"slide-designer", pillar:"P5", role:"member", label:"Slide Designer"},
+  {id:"citation-manager", pillar:"P5", role:"leaf", label:"Citation Manager"},
+  {id:"web-researcher", pillar:"P5", role:"member", label:"Web Researcher"},
+  {id:"source-scout", pillar:"P5", role:"member", label:"Source Scout"},
+  {id:"corpus-extractor", pillar:"P5", role:"member", label:"Corpus Extractor"},
+  {id:"epistemic-developer", pillar:"P5", role:"member", label:"Epistemic Dev"},
+  {id:"epistemic-synthesizer", pillar:"P5", role:"leaf", label:"Epistemic Synth"},
+  {id:"obsidian-updater", pillar:"P5", role:"member", label:"Obsidian Updater"},
+  {id:"syntax-checker", pillar:"P5", role:"leaf", label:"Syntax Checker"},
+  {id:"format-linter", pillar:"P5", role:"leaf", label:"Format Linter"},
+  {id:"link-validator", pillar:"P5", role:"leaf", label:"Link Validator"},
+  {id:"version-checker", pillar:"P5", role:"leaf", label:"Version Checker"},
+  {id:"wryko-moderator", pillar:"GAUGE", role:"lead", label:"GAUGE Moderator"},
+  {id:"sheaf-theorist", pillar:"GAUGE", role:"specialist", label:"Sheaf Theorist"},
+  {id:"aql-architect", pillar:"GAUGE", role:"specialist", label:"AQL Architect"},
+  {id:"composition-theorist", pillar:"GAUGE", role:"specialist", label:"Composition Theorist"},
+  {id:"wtm-analyst", pillar:"GAUGE", role:"specialist", label:"WTM Analyst"},
+  {id:"singularity-hunter", pillar:"GAUGE", role:"specialist", label:"Singularity Hunter"},
+  {id:"decoder-strategist", pillar:"GAUGE", role:"specialist", label:"Decoder Strategist"},
+  {id:"benchmark-strategist", pillar:"GAUGE", role:"specialist", label:"Benchmark Strategist"},
+  {id:"scale-theorist", pillar:"GAUGE", role:"specialist", label:"Scale Theorist"},
+  {id:"security-architect", pillar:"GAUGE", role:"specialist", label:"Security Architect"},
+  {id:"devils-advocate", pillar:"GAUGE", role:"specialist", label:"Devil's Advocate"},
+  {id:"epistemic-arbiter", pillar:"GAUGE", role:"specialist", label:"Epistemic Arbiter"},
+  {id:"D1-sn", pillar:"DOMAIN", role:"data", label:"D1: S_n Groups"},
+  {id:"D2-kg", pillar:"DOMAIN", role:"data", label:"D2: Knowledge Graphs"},
+  {id:"D3-mol", pillar:"DOMAIN", role:"data", label:"D3: Molecular"},
+  {id:"D4-sql", pillar:"DOMAIN", role:"data", label:"D4: Text-to-SQL"},
+  {id:"D5-dl", pillar:"DOMAIN", role:"data", label:"D5: Description Logic"}
+];
+
+const delegationEdges = [
+  ["agent-zero","logician"],["agent-zero","squad-lead"],["agent-zero","pipeline-runner"],
+  ["agent-zero","application-lead"],["agent-zero","services-lead"],["agent-zero","wryko-moderator"],
+  ["logician","logician-sn"],["logician","logician-kg"],["logician","logician-mol"],
+  ["logician","logician-sql"],["logician","logician-dl"],["logician","ltta"],
+  ["logician","logician-planner"],["logician","proposal-agent"],
+  ["logician-sn","ltta-sn"],["logician-kg","ltta-kg"],["logician-mol","ltta-mol"],
+  ["logician-sql","ltta-sql"],["logician-dl","ltta-dl"],
+  ["ltta","ltta-sn"],["ltta","ltta-kg"],["ltta","ltta-mol"],["ltta","ltta-sql"],["ltta","ltta-dl"],
+  ["logician-planner","feedback-loop"],["logician-planner","logician"],["logician-planner","ltta"],
+  ["proposal-agent","logician-planner"],
+  ["feedback-loop","logician"],["feedback-loop","ltta"],
+  ["squad-lead","experimentalist-sn"],["squad-lead","experimentalist-kg"],
+  ["squad-lead","experimentalist-mol"],["squad-lead","experimentalist-sql"],
+  ["squad-lead","experimentalist-dl"],["squad-lead","dev-optimizer"],
+  ["squad-lead","test-runner"],["squad-lead","compliance-checker"],
+  ["experimentalist-sn","pipeline-runner"],["experimentalist-kg","pipeline-runner"],
+  ["experimentalist-mol","pipeline-runner"],["experimentalist-sql","pipeline-runner"],
+  ["experimentalist-dl","pipeline-runner"],
+  ["test-runner","pipeline-runner"],
+  ["compliance-checker","compliance-auditor"],
+  ["pipeline-runner","pod-manager"],["pipeline-runner","health-monitor"],
+  ["pipeline-runner","debugger"],["pipeline-runner","env-manager"],["pipeline-runner","safety-gate"],
+  ["health-monitor","pod-manager"],
+  ["safety-gate","notification-hub"],
+  ["application-lead","benchmark-runner"],["application-lead","paper-drafter"],
+  ["application-lead","presentation-builder"],
+  ["paper-drafter","presentation-builder"],
+  ["services-lead","research-writer"],["services-lead","blog-writer"],
+  ["services-lead","proofreader"],["services-lead","diagram-creator"],
+  ["services-lead","graph-plotter"],["services-lead","figure-exporter"],
+  ["services-lead","slide-designer"],["services-lead","citation-manager"],
+  ["services-lead","web-researcher"],["services-lead","source-scout"],
+  ["services-lead","corpus-extractor"],["services-lead","epistemic-developer"],
+  ["services-lead","epistemic-synthesizer"],["services-lead","obsidian-updater"],
+  ["services-lead","syntax-checker"],["services-lead","format-linter"],
+  ["services-lead","link-validator"],["services-lead","version-checker"],
+  ["research-writer","proofreader"],["blog-writer","proofreader"],
+  ["graph-plotter","figure-exporter"],["slide-designer","figure-exporter"],
+  ["web-researcher","citation-manager"],
+  ["epistemic-developer","epistemic-synthesizer"],
+  ["wryko-moderator","sheaf-theorist"],["wryko-moderator","aql-architect"],
+  ["wryko-moderator","composition-theorist"],["wryko-moderator","wtm-analyst"],
+  ["wryko-moderator","singularity-hunter"],["wryko-moderator","decoder-strategist"],
+  ["wryko-moderator","benchmark-strategist"],["wryko-moderator","scale-theorist"],
+  ["wryko-moderator","security-architect"],["wryko-moderator","devils-advocate"],
+  ["wryko-moderator","epistemic-arbiter"],
+  ["sheaf-theorist","logician-kg"],["sheaf-theorist","logician-dl"],
+  ["aql-architect","logician-sn"],["aql-architect","logician-kg"],["aql-architect","logician-mol"],
+  ["aql-architect","logician-sql"],["aql-architect","logician-dl"],
+  ["composition-theorist","logician"],["composition-theorist","experimentalist-sn"],
+  ["wtm-analyst","singularity-hunter"],["wtm-analyst","decoder-strategist"],
+  ["singularity-hunter","decoder-strategist"],
+  ["benchmark-strategist","scale-theorist"]
+];
+
+const domainEdges = [
+  ["D1-sn","logician-sn"],["D1-sn","ltta-sn"],["D1-sn","experimentalist-sn"],
+  ["D2-kg","logician-kg"],["D2-kg","ltta-kg"],["D2-kg","experimentalist-kg"],
+  ["D3-mol","logician-mol"],["D3-mol","ltta-mol"],["D3-mol","experimentalist-mol"],
+  ["D4-sql","logician-sql"],["D4-sql","ltta-sql"],["D4-sql","experimentalist-sql"],
+  ["D5-dl","logician-dl"],["D5-dl","ltta-dl"],["D5-dl","experimentalist-dl"]
+];
+
+// Cascade paths
+const cascades = {
+  pipeline: [
+    "squad-lead","dev-optimizer","safety-gate","pod-manager","pipeline-runner",
+    "health-monitor","debugger","application-lead","paper-drafter","notification-hub","pod-manager"
+  ],
+  complete: [
+    "pipeline-runner","application-lead","services-lead","obsidian-updater",
+    "research-writer","agent-zero"
+  ],
+  handoff: [
+    "logician","squad-lead","pipeline-runner","application-lead","services-lead"
+  ]
+};
+
+// Tier info
+const tierInfo = {
+  "agent-zero": "Tier 1 (Global): User-driven, MoM approval gates. Not a loop.",
+  "logician": "Tier 2 (Routine): Autonomous within MoM scope, bounded cost ceiling.",
+  "squad-lead": "Tier 2 (Routine): Autonomous within MoM scope, bounded cost ceiling.",
+  "pipeline-runner": "Tier 2 (Routine): Autonomous within MoM scope, bounded cost ceiling.",
+  "application-lead": "Tier 2 (Routine): Autonomous within MoM scope, bounded cost ceiling.",
+  "services-lead": "Tier 2 (Routine): Autonomous within MoM scope, bounded cost ceiling.",
+  "wryko-moderator": "Tier 2 (Routine): Autonomous within MoM scope, bounded cost ceiling.",
+  "health-monitor": "Tier 3 (Sub-Routine): Monitoring, backups, error retries. Never escalates to user.",
+  "notification-hub": "Tier 3 (Sub-Routine): Monitoring, backups, error retries. Never escalates to user.",
+  "compliance-auditor": "Tier 3 (Sub-Routine): Monitoring, backups, error retries. Never escalates to user.",
+  "safety-gate": "Tier 3 (Sub-Routine): Monitoring, backups, error retries. Never escalates to user.",
+  "debugger": "Tier 3 (Sub-Routine): Monitoring, backups, error retries. Never escalates to user."
+};
+
+// ─── BUILD GRAPH ────────────────────────────────────────────────────────────
+const nodeMap = {};
+nodesData.forEach(n => { nodeMap[n.id] = n; });
+
+const links = [];
+delegationEdges.forEach(([s,t]) => {
+  links.push({ source: s, target: t, type: 'delegation' });
+});
+domainEdges.forEach(([s,t]) => {
+  links.push({ source: s, target: t, type: 'domain' });
+});
+
+const nodes = nodesData.map(d => ({...d, r: ROLE_RADIUS[d.role] || 10}));
+
+// ─── BACKGROUND STARFIELD ───────────────────────────────────────────────────
+const bgCanvas = document.getElementById('bg-canvas');
+const bgCtx = bgCanvas.getContext('2d');
+let stars = [];
+
+function initStars() {
+  bgCanvas.width = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+  stars = [];
+  for (let i = 0; i < 200; i++) {
+    stars.push({
+      x: Math.random() * bgCanvas.width,
+      y: Math.random() * bgCanvas.height,
+      r: Math.random() * 1.2 + 0.2,
+      a: Math.random(),
+      da: (Math.random() - 0.5) * 0.01
+    });
+  }
+}
+
+function drawStars() {
+  bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+  stars.forEach(s => {
+    s.a += s.da;
+    if (s.a > 1 || s.a < 0.1) s.da *= -1;
+    s.a = Math.max(0.1, Math.min(1, s.a));
+    bgCtx.beginPath();
+    bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    bgCtx.fillStyle = `rgba(180, 200, 255, ${s.a * 0.4})`;
+    bgCtx.fill();
+  });
+  requestAnimationFrame(drawStars);
+}
+initStars();
+drawStars();
+window.addEventListener('resize', initStars);
+
+// ─── SVG SETUP ──────────────────────────────────────────────────────────────
+const W = window.innerWidth;
+const H = window.innerHeight;
+
+const svg = d3.select('#graph-container').append('svg')
+  .attr('width', W).attr('height', H);
+
+// Defs
+const defs = svg.append('defs');
+
+// Glow filter
+const glow = defs.append('filter').attr('id', 'glow').attr('x', '-50%').attr('y', '-50%')
+  .attr('width', '200%').attr('height', '200%');
+glow.append('feGaussianBlur').attr('stdDeviation', '4').attr('result', 'blur');
+glow.append('feMerge').selectAll('feMergeNode')
+  .data(['blur', 'SourceGraphic']).enter()
+  .append('feMergeNode').attr('in', d => d);
+
+// Stronger glow for highlights
+const glowStrong = defs.append('filter').attr('id', 'glow-strong').attr('x', '-100%').attr('y', '-100%')
+  .attr('width', '300%').attr('height', '300%');
+glowStrong.append('feGaussianBlur').attr('stdDeviation', '8').attr('result', 'blur');
+glowStrong.append('feMerge').selectAll('feMergeNode')
+  .data(['blur', 'SourceGraphic']).enter()
+  .append('feMergeNode').attr('in', d => d);
+
+// Arrow markers
+['delegation', 'domain', 'highlight-del', 'highlight-rep'].forEach(type => {
+  const color = type === 'domain' ? 'rgba(255,136,0,0.4)' :
+    type === 'highlight-del' ? '#FF6666' :
+    type === 'highlight-rep' ? '#66AAFF' :
+    'rgba(255,255,255,0.2)';
+  defs.append('marker')
+    .attr('id', `arrow-${type}`)
+    .attr('viewBox', '0 -5 10 10')
+    .attr('refX', 20)
+    .attr('refY', 0)
+    .attr('markerWidth', 6)
+    .attr('markerHeight', 6)
+    .attr('orient', 'auto')
+    .append('path')
+    .attr('d', 'M0,-4L10,0L0,4')
+    .attr('fill', color);
+});
+
+const g = svg.append('g');
+
+// Zoom
+const zoom = d3.zoom()
+  .scaleExtent([0.2, 5])
+  .on('zoom', (e) => g.attr('transform', e.transform));
+svg.call(zoom);
+
+// ─── SIMULATION ─────────────────────────────────────────────────────────────
+const simulation = d3.forceSimulation(nodes)
+  .force('link', d3.forceLink(links).id(d => d.id).distance(d => {
+    if (d.type === 'domain') return 100;
+    const sr = ROLE_RADIUS[d.source.role || 'member'];
+    const tr = ROLE_RADIUS[d.target.role || 'member'];
+    return 50 + sr + tr;
+  }).strength(d => d.type === 'domain' ? 0.1 : 0.3))
+  .force('charge', d3.forceManyBody().strength(d => d.role === 'lead' ? -400 : -150))
+  .force('center', d3.forceCenter(W / 2, H / 2))
+  .force('collision', d3.forceCollide().radius(d => d.r + 8))
+  .force('x', d3.forceX(W / 2).strength(0.03))
+  .force('y', d3.forceY(H / 2).strength(0.03))
+  .alphaDecay(0.02);
+
+// ─── DRAW EDGES ─────────────────────────────────────────────────────────────
+const linkGroup = g.append('g').attr('class', 'links');
+
+const linkElements = linkGroup.selectAll('line')
+  .data(links)
+  .enter().append('line')
+  .attr('stroke', d => d.type === 'domain' ? 'rgba(255,136,0,0.2)' : 'rgba(255,255,255,0.1)')
+  .attr('stroke-width', d => d.type === 'domain' ? 1 : 1.2)
+  .attr('stroke-dasharray', d => d.type === 'domain' ? '4,4' : 'none')
+  .attr('marker-end', d => `url(#arrow-${d.type})`)
+  .on('mouseenter', function(event, d) {
+    const tooltip = document.getElementById('edge-tooltip');
+    const srcLabel = (typeof d.source === 'object' ? d.source.label : nodeMap[d.source]?.label) || d.source;
+    const tgtLabel = (typeof d.target === 'object' ? d.target.label : nodeMap[d.target]?.label) || d.target;
+    const rel = d.type === 'domain' ? 'domain reference' : 'delegates to';
+    tooltip.textContent = `${srcLabel} → ${tgtLabel} (${rel})`;
+    tooltip.style.left = (event.pageX + 12) + 'px';
+    tooltip.style.top = (event.pageY - 20) + 'px';
+    tooltip.style.opacity = 1;
+    d3.select(this).attr('stroke-width', 3).attr('stroke', d.type === 'domain' ? 'rgba(255,136,0,0.5)' : 'rgba(255,255,255,0.3)');
+  })
+  .on('mouseleave', function(event, d) {
+    document.getElementById('edge-tooltip').style.opacity = 0;
+    d3.select(this).attr('stroke-width', d.type === 'domain' ? 1 : 1.2)
+      .attr('stroke', d.type === 'domain' ? 'rgba(255,136,0,0.2)' : 'rgba(255,255,255,0.1)');
+  });
+
+// ─── DRAW NODES ─────────────────────────────────────────────────────────────
+const nodeGroup = g.append('g').attr('class', 'nodes');
+
+const nodeElements = nodeGroup.selectAll('g')
+  .data(nodes)
+  .enter().append('g')
+  .attr('cursor', 'pointer')
+  .call(d3.drag()
+    .on('start', dragStart)
+    .on('drag', dragging)
+    .on('end', dragEnd)
+  )
+  .on('click', (event, d) => { event.stopPropagation(); selectNode(d); });
+
+// Outer glow ring
+nodeElements.append('circle')
+  .attr('r', d => d.r + 4)
+  .attr('fill', 'none')
+  .attr('stroke', d => COLORS[d.pillar])
+  .attr('stroke-width', 1.5)
+  .attr('stroke-opacity', 0.3)
+  .attr('filter', 'url(#glow)');
+
+// Main circle
+nodeElements.append('circle')
+  .attr('r', d => d.r)
+  .attr('fill', d => {
+    const c = COLORS[d.pillar];
+    return d.role === 'lead' ? c : d3.color(c).darker(0.8).toString();
+  })
+  .attr('fill-opacity', d => d.role === 'lead' ? 0.9 : d.role === 'data' ? 0.5 : 0.7)
+  .attr('stroke', d => COLORS[d.pillar])
+  .attr('stroke-width', d => d.role === 'lead' ? 2.5 : 1.2)
+  .attr('stroke-opacity', 0.8)
+  .attr('filter', d => d.role === 'lead' ? 'url(#glow-strong)' : 'url(#glow)');
+
+// Inner bright dot for leads
+nodeElements.filter(d => d.role === 'lead').append('circle')
+  .attr('r', 4)
+  .attr('fill', '#fff')
+  .attr('fill-opacity', 0.6);
+
+// Labels
+nodeElements.append('text')
+  .text(d => d.label)
+  .attr('dy', d => d.r + 14)
+  .attr('text-anchor', 'middle')
+  .attr('font-size', d => d.role === 'lead' ? '11px' : d.role === 'leaf' || d.role === 'data' ? '9px' : '10px')
+  .attr('font-weight', d => d.role === 'lead' ? '600' : '400')
+  .attr('fill', d => {
+    const c = d3.color(COLORS[d.pillar]);
+    c.opacity = 0.8;
+    return c.toString();
+  })
+  .attr('pointer-events', 'none');
+
+// ─── PARTICLE SYSTEM ────────────────────────────────────────────────────────
+let particles = [];
+let particleTimer = null;
+
+function spawnAmbientParticles() {
+  // Spawn a few particles on random delegation edges
+  if (Math.random() > 0.15) return;
+  const delLinks = links.filter(l => l.type === 'delegation');
+  const link = delLinks[Math.floor(Math.random() * delLinks.length)];
+  if (!link) return;
+  const src = typeof link.source === 'object' ? link.source : nodeMap[link.source];
+  const tgt = typeof link.target === 'object' ? link.target : nodeMap[link.target];
+  if (!src || !tgt || src.x == null || tgt.x == null) return;
+  particles.push({
+    sx: src.x, sy: src.y, tx: tgt.x, ty: tgt.y,
+    t: 0, speed: 0.008 + Math.random() * 0.008,
+    color: COLORS[src.pillar] || '#fff',
+    size: 2,
+    cascade: false
+  });
+}
+
+function spawnCascadeParticle(srcNode, tgtNode, color, size) {
+  if (!srcNode || !tgtNode) return;
+  particles.push({
+    sx: srcNode.x, sy: srcNode.y, tx: tgtNode.x, ty: tgtNode.y,
+    t: 0, speed: 0.015,
+    color: color || '#fff',
+    size: size || 3.5,
+    cascade: true
+  });
+}
+
+// ─── PARTICLE CANVAS (overlay on SVG) ───────────────────────────────────────
+const particleCanvas = document.createElement('canvas');
+particleCanvas.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2;';
+document.getElementById('graph-container').appendChild(particleCanvas);
+const pCtx = particleCanvas.getContext('2d');
+
+function resizeParticleCanvas() {
+  particleCanvas.width = window.innerWidth;
+  particleCanvas.height = window.innerHeight;
+}
+resizeParticleCanvas();
+window.addEventListener('resize', resizeParticleCanvas);
+
+function getTransform() {
+  const t = d3.zoomTransform(svg.node());
+  return t;
+}
+
+function animateParticles() {
+  spawnAmbientParticles();
+  pCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+  const t = getTransform();
+
+  particles = particles.filter(p => {
+    p.t += p.speed;
+    if (p.t >= 1) return false;
+    const x = p.sx + (p.tx - p.sx) * p.t;
+    const y = p.sy + (p.ty - p.sy) * p.t;
+    const sx = t.applyX(x);
+    const sy = t.applyY(y);
+    const alpha = Math.sin(p.t * Math.PI);
+    const r = p.size * t.k;
+
+    pCtx.beginPath();
+    pCtx.arc(sx, sy, r, 0, Math.PI * 2);
+    const gradient = pCtx.createRadialGradient(sx, sy, 0, sx, sy, r * 2.5);
+    gradient.addColorStop(0, p.color);
+    gradient.addColorStop(1, 'transparent');
+    pCtx.fillStyle = gradient;
+    pCtx.globalAlpha = alpha * 0.9;
+    pCtx.fill();
+
+    // Bright core
+    pCtx.beginPath();
+    pCtx.arc(sx, sy, r * 0.4, 0, Math.PI * 2);
+    pCtx.fillStyle = '#fff';
+    pCtx.globalAlpha = alpha * 0.7;
+    pCtx.fill();
+
+    pCtx.globalAlpha = 1;
+    return true;
+  });
+
+  requestAnimationFrame(animateParticles);
+}
+animateParticles();
+
+// ─── SIMULATION TICK ────────────────────────────────────────────────────────
+simulation.on('tick', () => {
+  linkElements
+    .attr('x1', d => d.source.x)
+    .attr('y1', d => d.source.y)
+    .attr('x2', d => d.target.x)
+    .attr('y2', d => d.target.y);
+
+  nodeElements.attr('transform', d => `translate(${d.x},${d.y})`);
+});
+
+// ─── DRAG ───────────────────────────────────────────────────────────────────
+function dragStart(event, d) {
+  if (!event.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x; d.fy = d.y;
+}
+function dragging(event, d) {
+  d.fx = event.x; d.fy = event.y;
+}
+function dragEnd(event, d) {
+  if (!event.active) simulation.alphaTarget(0);
+  d.fx = null; d.fy = null;
+}
+
+// ─── NODE SELECTION ─────────────────────────────────────────────────────────
+let selectedNode = null;
+
+function selectNode(d) {
+  selectedNode = d;
+
+  // Find connected edges
+  const delegatesTo = links.filter(l => {
+    const sid = typeof l.source === 'object' ? l.source.id : l.source;
+    return sid === d.id && l.type === 'delegation';
+  });
+  const reportsTo = links.filter(l => {
+    const tid = typeof l.target === 'object' ? l.target.id : l.target;
+    return tid === d.id && l.type === 'delegation';
+  });
+  const domainRefs = links.filter(l => {
+    const sid = typeof l.source === 'object' ? l.source.id : l.source;
+    const tid = typeof l.target === 'object' ? l.target.id : l.target;
+    return (sid === d.id || tid === d.id) && l.type === 'domain';
+  });
+
+  const connectedIds = new Set([d.id]);
+  delegatesTo.forEach(l => connectedIds.add(typeof l.target === 'object' ? l.target.id : l.target));
+  reportsTo.forEach(l => connectedIds.add(typeof l.source === 'object' ? l.source.id : l.source));
+  domainRefs.forEach(l => {
+    connectedIds.add(typeof l.source === 'object' ? l.source.id : l.source);
+    connectedIds.add(typeof l.target === 'object' ? l.target.id : l.target);
+  });
+
+  // Dim unconnected
+  nodeElements.select('circle:nth-child(2)')
+    .transition().duration(300)
+    .attr('fill-opacity', n => connectedIds.has(n.id) ? (n.role === 'lead' ? 0.9 : 0.7) : 0.08);
+  nodeElements.select('circle:first-child')
+    .transition().duration(300)
+    .attr('stroke-opacity', n => connectedIds.has(n.id) ? 0.5 : 0.03);
+  nodeElements.select('text')
+    .transition().duration(300)
+    .attr('fill-opacity', n => connectedIds.has(n.id) ? 1 : 0.1);
+
+  linkElements.transition().duration(300)
+    .attr('stroke-opacity', l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      if (sid === d.id && l.type === 'delegation') return 0.8;
+      if (tid === d.id && l.type === 'delegation') return 0.8;
+      if ((sid === d.id || tid === d.id) && l.type === 'domain') return 0.6;
+      return 0.03;
+    })
+    .attr('stroke', l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      if (sid === d.id && l.type === 'delegation') return '#FF6666';
+      if (tid === d.id && l.type === 'delegation') return '#66AAFF';
+      if (l.type === 'domain' && (sid === d.id || tid === d.id)) return '#FF8800';
+      return 'rgba(255,255,255,0.1)';
+    })
+    .attr('stroke-width', l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      if (sid === d.id || tid === d.id) return 2.5;
+      return l.type === 'domain' ? 1 : 1.2;
+    })
+    .attr('marker-end', l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      if (sid === d.id && l.type === 'delegation') return 'url(#arrow-highlight-del)';
+      if (tid === d.id && l.type === 'delegation') return 'url(#arrow-highlight-rep)';
+      return `url(#arrow-${l.type})`;
+    });
+
+  // Update sidebar
+  document.getElementById('sidebar-name').textContent = d.label;
+  document.getElementById('sidebar-id').textContent = d.id;
+  const pillarBadge = document.getElementById('sidebar-pillar');
+  pillarBadge.textContent = `${d.pillar} ${PILLAR_NAMES[d.pillar] || ''}`;
+  pillarBadge.style.background = COLORS[d.pillar] + '30';
+  pillarBadge.style.color = COLORS[d.pillar];
+  document.getElementById('sidebar-role').textContent = d.role;
+
+  // Tier info
+  const tierSection = document.getElementById('sidebar-tier-section');
+  if (tierInfo[d.id]) {
+    tierSection.style.display = 'block';
+    document.getElementById('sidebar-tier').textContent = tierInfo[d.id];
+  } else {
+    tierSection.style.display = 'none';
+  }
+
+  // Delegates list
+  const delList = document.getElementById('sidebar-delegates');
+  delList.innerHTML = '';
+  const delSection = document.getElementById('sidebar-delegates-section');
+  if (delegatesTo.length > 0) {
+    delSection.style.display = 'block';
+    delegatesTo.forEach(l => {
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      const tnode = nodeMap[tid];
+      const li = document.createElement('li');
+      li.textContent = tnode ? tnode.label : tid;
+      li.onclick = () => selectNode(nodes.find(n => n.id === tid));
+      delList.appendChild(li);
+    });
+  } else {
+    delSection.style.display = 'none';
+  }
+
+  // Reports list
+  const repList = document.getElementById('sidebar-reports');
+  repList.innerHTML = '';
+  const repSection = document.getElementById('sidebar-reports-section');
+  if (reportsTo.length > 0) {
+    repSection.style.display = 'block';
+    reportsTo.forEach(l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const snode = nodeMap[sid];
+      const li = document.createElement('li');
+      li.textContent = snode ? snode.label : sid;
+      li.onclick = () => selectNode(nodes.find(n => n.id === sid));
+      repList.appendChild(li);
+    });
+  } else {
+    repSection.style.display = 'none';
+  }
+
+  // Domain refs
+  const domList = document.getElementById('sidebar-domains');
+  domList.innerHTML = '';
+  const domSection = document.getElementById('sidebar-domains-section');
+  if (domainRefs.length > 0) {
+    domSection.style.display = 'block';
+    domainRefs.forEach(l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      const otherId = sid === d.id ? tid : sid;
+      const other = nodeMap[otherId];
+      const li = document.createElement('li');
+      li.textContent = other ? other.label : otherId;
+      li.onclick = () => selectNode(nodes.find(n => n.id === otherId));
+      domList.appendChild(li);
+    });
+  } else {
+    domSection.style.display = 'none';
+  }
+
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('about-panel').classList.add('hidden');
+}
+
+function clearSelection() {
+  selectedNode = null;
+  nodeElements.select('circle:nth-child(2)')
+    .transition().duration(400)
+    .attr('fill-opacity', d => d.role === 'lead' ? 0.9 : d.role === 'data' ? 0.5 : 0.7);
+  nodeElements.select('circle:first-child')
+    .transition().duration(400)
+    .attr('stroke-opacity', 0.3);
+  nodeElements.select('text')
+    .transition().duration(400)
+    .attr('fill-opacity', 1);
+
+  linkElements.transition().duration(400)
+    .attr('stroke-opacity', 1)
+    .attr('stroke', d => d.type === 'domain' ? 'rgba(255,136,0,0.2)' : 'rgba(255,255,255,0.1)')
+    .attr('stroke-width', d => d.type === 'domain' ? 1 : 1.2)
+    .attr('marker-end', d => `url(#arrow-${d.type})`);
+}
+
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('about-panel').classList.remove('hidden');
+  clearSelection();
+}
+
+svg.on('click', () => {
+  closeSidebar();
+});
+
+// ─── SEARCH / FILTER ────────────────────────────────────────────────────────
+document.getElementById('search-box').addEventListener('input', function() {
+  const q = this.value.toLowerCase().trim();
+  if (!q) {
+    nodeElements.select('circle:nth-child(2)').transition().duration(200)
+      .attr('fill-opacity', d => d.role === 'lead' ? 0.9 : d.role === 'data' ? 0.5 : 0.7);
+    nodeElements.select('circle:first-child').transition().duration(200).attr('stroke-opacity', 0.3);
+    nodeElements.select('text').transition().duration(200).attr('fill-opacity', 1);
+    linkElements.transition().duration(200).attr('stroke-opacity', 1);
+    return;
+  }
+  const matchIds = new Set();
+  nodes.forEach(n => {
+    if (n.id.toLowerCase().includes(q) || n.label.toLowerCase().includes(q) ||
+        n.pillar.toLowerCase().includes(q) || (PILLAR_NAMES[n.pillar] || '').toLowerCase().includes(q)) {
+      matchIds.add(n.id);
+    }
+  });
+
+  nodeElements.select('circle:nth-child(2)').transition().duration(200)
+    .attr('fill-opacity', d => matchIds.has(d.id) ? 0.9 : 0.05);
+  nodeElements.select('circle:first-child').transition().duration(200)
+    .attr('stroke-opacity', d => matchIds.has(d.id) ? 0.5 : 0.02);
+  nodeElements.select('text').transition().duration(200)
+    .attr('fill-opacity', d => matchIds.has(d.id) ? 1 : 0.05);
+  linkElements.transition().duration(200)
+    .attr('stroke-opacity', l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      return (matchIds.has(sid) || matchIds.has(tid)) ? 0.5 : 0.02;
+    });
+});
+
+// ─── PILLAR TOGGLE ──────────────────────────────────────────────────────────
+const hiddenPillars = new Set();
+
+function togglePillar(pillar) {
+  const item = document.querySelector(`.legend-item[data-pillar="${pillar}"]`);
+  if (hiddenPillars.has(pillar)) {
+    hiddenPillars.delete(pillar);
+    item.classList.remove('dimmed');
+  } else {
+    hiddenPillars.add(pillar);
+    item.classList.add('dimmed');
+  }
+
+  nodeElements.transition().duration(300)
+    .attr('opacity', d => hiddenPillars.has(d.pillar) ? 0.05 : 1);
+  linkElements.transition().duration(300)
+    .attr('opacity', l => {
+      const sp = typeof l.source === 'object' ? l.source.pillar : nodeMap[l.source]?.pillar;
+      const tp = typeof l.target === 'object' ? l.target.pillar : nodeMap[l.target]?.pillar;
+      return (hiddenPillars.has(sp) || hiddenPillars.has(tp)) ? 0.02 : 1;
+    });
+}
+
+// ─── LAYOUT MODES ───────────────────────────────────────────────────────────
+let currentLayout = 'force';
+
+function setLayout(mode) {
+  currentLayout = mode;
+  document.querySelectorAll('#btn-force, #btn-hierarchy, #btn-radial').forEach(b => b.classList.remove('active'));
+  document.getElementById(`btn-${mode}`).classList.add('active');
+
+  if (mode === 'force') {
+    nodes.forEach(d => { d.fx = null; d.fy = null; });
+    simulation.force('center', d3.forceCenter(W / 2, H / 2));
+    simulation.force('x', d3.forceX(W / 2).strength(0.03));
+    simulation.force('y', d3.forceY(H / 2).strength(0.03));
+    simulation.alpha(0.8).restart();
+  } else if (mode === 'hierarchy') {
+    applyHierarchyLayout();
+  } else if (mode === 'radial') {
+    applyRadialLayout();
+  }
+}
+
+function applyHierarchyLayout() {
+  simulation.force('center', null);
+  simulation.force('x', null);
+  simulation.force('y', null);
+
+  // Build tree from agent-zero
+  const pillarOrder = ['P1', 'P2', 'P3', 'P4', 'P5', 'GAUGE', 'DOMAIN'];
+  const pillarLeads = {
+    P1: 'logician', P2: 'squad-lead', P3: 'pipeline-runner',
+    P4: 'application-lead', P5: 'services-lead', GAUGE: 'wryko-moderator'
+  };
+
+  // Levels: 0=agent-zero, 1=pillar leads, 2=members/specialists, 3=leaves, side=domains
+  const levels = {};
+  levels['agent-zero'] = 0;
+  Object.values(pillarLeads).forEach(id => { levels[id] = 1; });
+
+  // BFS from each lead
+  Object.entries(pillarLeads).forEach(([pillar, leadId]) => {
+    const queue = [leadId];
+    const visited = new Set([leadId, 'agent-zero']);
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      delegationEdges.forEach(([s, t]) => {
+        if (s === curr && !visited.has(t)) {
+          visited.add(t);
+          levels[t] = (levels[curr] || 1) + 1;
+          queue.push(t);
+        }
+      });
+    }
+  });
+
+  // Domains at level 4
+  nodes.filter(n => n.pillar === 'DOMAIN').forEach(n => { levels[n.id] = 4; });
+
+  // Assign positions
+  const ySpacing = (H - 160) / 5;
+  const levelGroups = {};
+  nodes.forEach(n => {
+    const lv = levels[n.id] || 2;
+    if (!levelGroups[lv]) levelGroups[lv] = [];
+    levelGroups[lv].push(n);
+  });
+
+  Object.entries(levelGroups).forEach(([lv, group]) => {
+    const lvNum = parseInt(lv);
+    const y = 100 + lvNum * ySpacing;
+    const xSpacing = (W - 100) / (group.length + 1);
+    group.forEach((n, i) => {
+      n.fx = 50 + (i + 1) * xSpacing;
+      n.fy = y;
+    });
+  });
+
+  simulation.alpha(0.5).restart();
+}
+
+function applyRadialLayout() {
+  simulation.force('center', null);
+  simulation.force('x', null);
+  simulation.force('y', null);
+
+  const cx = W / 2, cy = H / 2;
+  const pillarOrder = ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'GAUGE', 'DOMAIN'];
+
+  pillarOrder.forEach((pillar, pi) => {
+    const angle = (pi / pillarOrder.length) * Math.PI * 2 - Math.PI / 2;
+    const pNodes = nodes.filter(n => n.pillar === pillar);
+    const leads = pNodes.filter(n => n.role === 'lead');
+    const others = pNodes.filter(n => n.role !== 'lead');
+
+    const ringR = Math.min(W, H) * 0.28;
+    const outerR = ringR + 80 + others.length * 2;
+
+    leads.forEach(n => {
+      n.fx = cx + ringR * Math.cos(angle);
+      n.fy = cy + ringR * Math.sin(angle);
+    });
+
+    const spread = 0.35;
+    others.forEach((n, i) => {
+      const subAngle = angle - spread / 2 + (spread / (others.length || 1)) * (i + 0.5);
+      const r = outerR + (i % 2) * 30;
+      n.fx = cx + r * Math.cos(subAngle);
+      n.fy = cy + r * Math.sin(subAngle);
+    });
+  });
+
+  simulation.alpha(0.5).restart();
+}
+
+// ─── CASCADE ANIMATIONS ────────────────────────────────────────────────────
+let cascadePlaying = false;
+
+function playCascade(name) {
+  if (cascadePlaying) return;
+  cascadePlaying = true;
+
+  const path = cascades[name];
+  if (!path) { cascadePlaying = false; return; }
+
+  const btnId = name === 'pipeline' ? 'btn-pipeline' : name === 'complete' ? 'btn-complete' : 'btn-handoff';
+  const btn = document.getElementById(btnId);
+  btn.classList.add('playing');
+
+  // Dim everything
+  const pathSet = new Set(path);
+  nodeElements.select('circle:nth-child(2)')
+    .transition().duration(400)
+    .attr('fill-opacity', d => pathSet.has(d.id) ? 0.9 : 0.06);
+  nodeElements.select('circle:first-child')
+    .transition().duration(400)
+    .attr('stroke-opacity', d => pathSet.has(d.id) ? 0.6 : 0.02);
+  nodeElements.select('text')
+    .transition().duration(400)
+    .attr('fill-opacity', d => pathSet.has(d.id) ? 1 : 0.06);
+  linkElements.transition().duration(400).attr('stroke-opacity', 0.02);
+
+  // Highlight edges in path
+  const pathEdges = new Set();
+  for (let i = 0; i < path.length - 1; i++) {
+    pathEdges.add(`${path[i]}->${path[i+1]}`);
+  }
+  linkElements.transition().duration(400)
+    .attr('stroke-opacity', l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      return pathEdges.has(`${sid}->${tid}`) ? 0.8 : 0.02;
+    })
+    .attr('stroke', l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      return pathEdges.has(`${sid}->${tid}`) ? '#BB44FF' : 'rgba(255,255,255,0.1)';
+    })
+    .attr('stroke-width', l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      return pathEdges.has(`${sid}->${tid}`) ? 3 : 1;
+    });
+
+  // Animate particles along the path sequentially
+  let step = 0;
+  function nextStep() {
+    if (step >= path.length - 1) {
+      // Done
+      setTimeout(() => {
+        cascadePlaying = false;
+        btn.classList.remove('playing');
+        clearSelection();
+      }, 800);
+      return;
+    }
+    const src = nodes.find(n => n.id === path[step]);
+    const tgt = nodes.find(n => n.id === path[step + 1]);
+    if (src && tgt) {
+      for (let i = 0; i < 5; i++) {
+        setTimeout(() => spawnCascadeParticle(src, tgt, '#BB44FF', 4), i * 60);
+      }
+    }
+
+    // Pulse the target node
+    if (tgt) {
+      nodeElements.filter(d => d.id === tgt.id)
+        .select('circle:nth-child(2)')
+        .transition().duration(200)
+        .attr('fill-opacity', 1)
+        .attr('r', tgt.r + 4)
+        .transition().duration(400)
+        .attr('r', tgt.r)
+        .attr('fill-opacity', 0.9);
+    }
+
+    step++;
+    setTimeout(nextStep, 500);
+  }
+  setTimeout(nextStep, 500);
+}
+
+// ─── INITIAL ZOOM TO FIT ───────────────────────────────────────────────────
+simulation.on('end', () => {
+  // Auto-fit on first stabilization
+  const bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  nodes.forEach(n => {
+    if (n.x < bounds.x0) bounds.x0 = n.x;
+    if (n.y < bounds.y0) bounds.y0 = n.y;
+    if (n.x > bounds.x1) bounds.x1 = n.x;
+    if (n.y > bounds.y1) bounds.y1 = n.y;
+  });
+  const dx = bounds.x1 - bounds.x0 + 100;
+  const dy = bounds.y1 - bounds.y0 + 100;
+  const cx = (bounds.x0 + bounds.x1) / 2;
+  const cy = (bounds.y0 + bounds.y1) / 2;
+  const scale = Math.min(0.9, Math.min(W / dx, H / dy) * 0.85);
+  const translate = [W / 2 - cx * scale, H / 2 - cy * scale];
+
+  svg.transition().duration(1000).call(
+    zoom.transform,
+    d3.zoomIdentity.translate(translate[0], translate[1]).scale(scale)
+  );
+});
+
+// ─── KEYBOARD SHORTCUT ─────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeSidebar();
+  if (e.key === '/' && document.activeElement !== document.getElementById('search-box')) {
+    e.preventDefault();
+    document.getElementById('search-box').focus();
+  }
+});
+
+// ─── WINDOW RESIZE ──────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  const nw = window.innerWidth;
+  const nh = window.innerHeight;
+  svg.attr('width', nw).attr('height', nh);
+  if (currentLayout === 'force') {
+    simulation.force('center', d3.forceCenter(nw / 2, nh / 2));
+    simulation.force('x', d3.forceX(nw / 2).strength(0.03));
+    simulation.force('y', d3.forceY(nh / 2).strength(0.03));
+    simulation.alpha(0.3).restart();
+  }
+});
+</script>
+</body>
+</html>

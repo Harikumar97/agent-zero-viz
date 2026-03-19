@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Refleqt-Math — System Architecture Blueprint v2.0</title>
+<style>
+  :root {
+    --bg: #0a0a1a;
+    --fg: #e0e0e0;
+    --fg-dim: #888;
+    --border: #333;
+    --p0: #FFD700;
+    --p1: #FF4444;
+    --p2: #4488FF;
+    --p3: #00CED1;
+    --p4: #44BB44;
+    --p5: #BBBB22;
+    --gauge: #BB44FF;
+    --domain: #FF8800;
+    --panel-bg: rgba(255,255,255,0.03);
+  }
+  body.light-mode {
+    --bg: #ffffff;
+    --fg: #111;
+    --fg-dim: #555;
+    --border: #ccc;
+    --panel-bg: rgba(0,0,0,0.03);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    overflow-x: hidden;
+  }
+  .controls {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 100;
+    display: flex;
+    gap: 8px;
+  }
+  .controls button {
+    background: rgba(255,255,255,0.1);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  body.light-mode .controls button {
+    background: rgba(0,0,0,0.06);
+  }
+  .controls button:hover { opacity: 0.8; }
+  .viewport {
+    width: 100%;
+    overflow: auto;
+    display: flex;
+    justify-content: center;
+  }
+  .svg-wrap {
+    transform-origin: top center;
+    transition: transform 0.2s;
+  }
+  svg text { user-select: none; }
+
+  @media print {
+    .controls { display: none !important; }
+    body, body.light-mode {
+      --bg: #fff !important;
+      --fg: #000 !important;
+      --fg-dim: #444 !important;
+      --border: #999 !important;
+      --panel-bg: rgba(0,0,0,0.04) !important;
+      background: #fff !important;
+      color: #000 !important;
+    }
+    svg { background: #fff !important; }
+    .viewport { overflow: visible; }
+    .svg-wrap { transform: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <button onclick="toggleTheme()" id="themeBtn">Print Mode</button>
+  <button onclick="zoomIn()">Zoom +</button>
+  <button onclick="zoomOut()">Zoom &minus;</button>
+  <button onclick="fitScreen()">Fit</button>
+  <button onclick="window.print()">Print</button>
+</div>
+
+<div class="viewport">
+<div class="svg-wrap" id="svgWrap">
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="3200" viewBox="0 0 2000 3200" id="blueprint">
+<defs>
+  <marker id="arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="var(--fg-dim,#888)"/>
+  </marker>
+  <marker id="arrow-p0" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#FFD700"/>
+  </marker>
+  <marker id="arrow-p1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#FF4444"/>
+  </marker>
+  <marker id="arrow-p2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#4488FF"/>
+  </marker>
+  <marker id="arrow-p3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#00CED1"/>
+  </marker>
+  <marker id="arrow-p4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#44BB44"/>
+  </marker>
+  <marker id="arrow-p5" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#BBBB22"/>
+  </marker>
+  <marker id="arrow-gauge" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#BB44FF"/>
+  </marker>
+  <marker id="arrow-domain" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+    <path d="M0,0 L8,3 L0,6 Z" fill="#FF8800"/>
+  </marker>
+</defs>
+
+<!-- Background -->
+<rect width="2000" height="3200" fill="var(--bg,#0a0a1a)" rx="0"/>
+
+<!-- ==================== HEADER ==================== -->
+<text x="1000" y="46" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="22" font-weight="700" fill="var(--fg,#e0e0e0)">Refleqt-Math — System Architecture Blueprint v2.0</text>
+<text x="1000" y="72" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="14" fill="var(--fg-dim,#888)">56 Agents | 6 Pillars | 5 Domains | 3 Pipeline Tiers</text>
+<text x="1000" y="92" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="12" fill="var(--fg-dim,#888)">March 2026</text>
+
+<!-- ==================== ROW 1: USER & GOVERNANCE ==================== -->
+<!-- User -->
+<rect x="120" y="120" width="120" height="44" rx="6" fill="none" stroke="var(--fg,#e0e0e0)" stroke-width="2"/>
+<text x="180" y="147" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="14" font-weight="600" fill="var(--fg,#e0e0e0)">USER</text>
+
+<!-- Agent Zero -->
+<rect x="380" y="120" width="200" height="44" rx="6" fill="none" stroke="#FFD700" stroke-width="2"/>
+<text x="480" y="140" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="13" font-weight="600" fill="#FFD700">Agent Zero</text>
+<text x="480" y="155" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">P0 — Governance</text>
+
+<!-- User -> Agent Zero -->
+<line x1="240" y1="142" x2="378" y2="142" stroke="var(--fg-dim,#888)" stroke-width="1.5" marker-end="url(#arrow-p0)"/>
+
+<!-- wryko-moderator -->
+<rect x="720" y="120" width="220" height="44" rx="6" fill="none" stroke="#BB44FF" stroke-width="2"/>
+<text x="830" y="140" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="13" font-weight="600" fill="#BB44FF">wryko-moderator</text>
+<text x="830" y="155" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">GAUGE Council Chair</text>
+
+<!-- Agent Zero -> wryko-moderator -->
+<line x1="580" y1="142" x2="718" y2="142" stroke="#BB44FF" stroke-width="1.5" stroke-dasharray="6,3" marker-end="url(#arrow-gauge)"/>
+
+<!-- GAUGE Council Box -->
+<rect x="690" y="185" width="280" height="30" rx="4" fill="none" stroke="#BB44FF" stroke-width="1" stroke-dasharray="4,2"/>
+<text x="830" y="205" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="11" fill="#BB44FF">12 GAUGE Research Specialists</text>
+
+<!-- wryko -> GAUGE box -->
+<line x1="830" y1="164" x2="830" y2="183" stroke="#BB44FF" stroke-width="1" marker-end="url(#arrow-gauge)"/>
+
+<!-- ==================== ROW 2: PILLAR LEADS ==================== -->
+<text x="60" y="270" font-family="'Helvetica Neue',Arial,sans-serif" font-size="11" fill="var(--fg-dim,#888)" font-weight="600">PILLAR LEADS</text>
+
+<!-- P1 Lead -->
+<rect x="80" y="285" width="180" height="44" rx="6" fill="none" stroke="#FF4444" stroke-width="2"/>
+<text x="170" y="305" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="13" font-weight="600" fill="#FF4444">logician</text>
+<text x="170" y="320" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">P1 — Math/Theory</text>
+
+<!-- P2 Lead -->
+<rect x="290" y="285" width="180" height="44" rx="6" fill="none" stroke="#4488FF" stroke-width="2"/>
+<text x="380" y="305" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="13" font-weight="600" fill="#4488FF">squad-lead</text>
+<text x="380" y="320" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">P2 — Experimental</text>
+
+<!-- P3 Lead -->
+<rect x="500" y="285" width="200" height="44" rx="6" fill="none" stroke="#00CED1" stroke-width="2"/>
+<text x="600" y="305" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="13" font-weight="600" fill="#00CED1">pipeline-runner</text>
+<text x="600" y="320" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">P3 — Compute</text>
+
+<!-- P4 Lead -->
+<rect x="730" y="285" width="200" height="44" rx="6" fill="none" stroke="#44BB44" stroke-width="2"/>
+<text x="830" y="305" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="13" font-weight="600" fill="#44BB44">application-lead</text>
+<text x="830" y="320" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">P4 — Application</text>
+
+<!-- P5 Lead -->
+<rect x="960" y="285" width="180" height="44" rx="6" fill="none" stroke="#BBBB22" stroke-width="2"/>
+<text x="1050" y="305" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="13" font-weight="600" fill="#BBBB22">services-lead</text>
+<text x="1050" y="320" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">P5 — Services</text>
+
+<!-- Agent Zero -> Pillar Leads -->
+<line x1="480" y1="164" x2="170" y2="283" stroke="#FFD700" stroke-width="1.2" marker-end="url(#arrow-p1)"/>
+<line x1="480" y1="164" x2="380" y2="283" stroke="#FFD700" stroke-width="1.2" marker-end="url(#arrow-p2)"/>
+<line x1="480" y1="164" x2="600" y2="283" stroke="#FFD700" stroke-width="1.2" marker-end="url(#arrow-p3)"/>
+<line x1="480" y1="164" x2="830" y2="283" stroke="#FFD700" stroke-width="1.2" marker-end="url(#arrow-p4)"/>
+<line x1="480" y1="164" x2="1050" y2="283" stroke="#FFD700" stroke-width="1.2" marker-end="url(#arrow-p5)"/>
+
+<!-- ==================== ROW 3: PILLAR MEMBERS ==================== -->
+
+<!-- ===== P1 Math/Theory (15 agents) ===== -->
+<rect x="30" y="365" width="340" height="520" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#FF4444" stroke-width="1.5"/>
+<text x="200" y="388" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="700" fill="#FF4444">P1 — MATH / THEORY (15)</text>
+
+<!-- logician-planner -->
+<rect x="50" y="405" width="150" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1"/>
+<text x="125" y="424" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">logician-planner</text>
+<!-- feedback-loop -->
+<rect x="215" y="405" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1"/>
+<text x="285" y="424" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">feedback-loop</text>
+<line x1="200" y1="420" x2="213" y2="420" stroke="#FF4444" stroke-width="1" marker-end="url(#arrow-p1)"/>
+
+<!-- proposal-agent -->
+<rect x="50" y="445" width="150" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1"/>
+<text x="125" y="464" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">proposal-agent</text>
+
+<!-- ltta (coordinator) -->
+<rect x="215" y="445" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1"/>
+<text x="285" y="464" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">ltta</text>
+
+<!-- Domain logicians + ltta pairs -->
+<!-- S_n -->
+<rect x="50" y="495" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1"/>
+<text x="120" y="514" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">logician-sn</text>
+<rect x="205" y="495" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1" stroke-dasharray="3,2"/>
+<text x="275" y="514" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">ltta-sn</text>
+<line x1="190" y1="510" x2="203" y2="510" stroke="#FF4444" stroke-width="1" marker-end="url(#arrow-p1)"/>
+
+<!-- KG -->
+<rect x="50" y="535" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1"/>
+<text x="120" y="554" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">logician-kg</text>
+<rect x="205" y="535" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1" stroke-dasharray="3,2"/>
+<text x="275" y="554" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">ltta-kg</text>
+<line x1="190" y1="550" x2="203" y2="550" stroke="#FF4444" stroke-width="1" marker-end="url(#arrow-p1)"/>
+
+<!-- Mol -->
+<rect x="50" y="575" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1"/>
+<text x="120" y="594" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">logician-mol</text>
+<rect x="205" y="575" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1" stroke-dasharray="3,2"/>
+<text x="275" y="594" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">ltta-mol</text>
+<line x1="190" y1="590" x2="203" y2="590" stroke="#FF4444" stroke-width="1" marker-end="url(#arrow-p1)"/>
+
+<!-- SQL -->
+<rect x="50" y="615" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1"/>
+<text x="120" y="634" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">logician-sql</text>
+<rect x="205" y="615" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1" stroke-dasharray="3,2"/>
+<text x="275" y="634" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">ltta-sql</text>
+<line x1="190" y1="630" x2="203" y2="630" stroke="#FF4444" stroke-width="1" marker-end="url(#arrow-p1)"/>
+
+<!-- DL -->
+<rect x="50" y="655" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1"/>
+<text x="120" y="674" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">logician-dl</text>
+<rect x="205" y="655" width="140" height="30" rx="4" fill="none" stroke="#FF4444" stroke-width="1" stroke-dasharray="3,2"/>
+<text x="275" y="674" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#FF4444">ltta-dl</text>
+<line x1="190" y1="670" x2="203" y2="670" stroke="#FF4444" stroke-width="1" marker-end="url(#arrow-p1)"/>
+
+<!-- ltta -> all ltta-X connections -->
+<line x1="285" y1="475" x2="275" y2="493" stroke="#FF4444" stroke-width="0.8" stroke-dasharray="3,2"/>
+<line x1="285" y1="475" x2="275" y2="533" stroke="#FF4444" stroke-width="0.8" stroke-dasharray="3,2"/>
+<line x1="285" y1="475" x2="275" y2="573" stroke="#FF4444" stroke-width="0.8" stroke-dasharray="3,2"/>
+<line x1="285" y1="475" x2="275" y2="613" stroke="#FF4444" stroke-width="0.8" stroke-dasharray="3,2"/>
+<line x1="285" y1="475" x2="275" y2="653" stroke="#FF4444" stroke-width="0.8" stroke-dasharray="3,2"/>
+
+<!-- P1 lead -> planner, proposal -->
+<line x1="170" y1="329" x2="125" y2="403" stroke="#FF4444" stroke-width="1" marker-end="url(#arrow-p1)"/>
+<line x1="170" y1="329" x2="125" y2="443" stroke="#FF4444" stroke-width="0.8" stroke-dasharray="4,2"/>
+
+<!-- Count label -->
+<text x="200" y="860" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">15 agents</text>
+
+<!-- ===== P2 Experimental (8 agents) ===== -->
+<rect x="390" y="365" width="220" height="360" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#4488FF" stroke-width="1.5"/>
+<text x="500" y="388" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="700" fill="#4488FF">P2 — EXPERIMENTAL (8)</text>
+
+<rect x="410" y="405" width="180" height="28" rx="4" fill="none" stroke="#4488FF" stroke-width="1"/>
+<text x="500" y="423" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#4488FF">experimentalist-sn</text>
+
+<rect x="410" y="440" width="180" height="28" rx="4" fill="none" stroke="#4488FF" stroke-width="1"/>
+<text x="500" y="458" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#4488FF">experimentalist-kg</text>
+
+<rect x="410" y="475" width="180" height="28" rx="4" fill="none" stroke="#4488FF" stroke-width="1"/>
+<text x="500" y="493" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#4488FF">experimentalist-mol</text>
+
+<rect x="410" y="510" width="180" height="28" rx="4" fill="none" stroke="#4488FF" stroke-width="1"/>
+<text x="500" y="528" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#4488FF">experimentalist-sql</text>
+
+<rect x="410" y="545" width="180" height="28" rx="4" fill="none" stroke="#4488FF" stroke-width="1"/>
+<text x="500" y="563" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#4488FF">experimentalist-dl</text>
+
+<rect x="410" y="590" width="180" height="28" rx="4" fill="none" stroke="#4488FF" stroke-width="1"/>
+<text x="500" y="608" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#4488FF">dev-optimizer</text>
+
+<rect x="410" y="625" width="180" height="28" rx="4" fill="none" stroke="#4488FF" stroke-width="1"/>
+<text x="500" y="643" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#4488FF">test-runner</text>
+
+<rect x="410" y="660" width="180" height="28" rx="4" fill="none" stroke="#4488FF" stroke-width="1"/>
+<text x="500" y="678" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#4488FF">compliance-checker</text>
+
+<!-- P2 lead -> members -->
+<line x1="380" y1="329" x2="500" y2="403" stroke="#4488FF" stroke-width="1" marker-end="url(#arrow-p2)"/>
+
+<!-- ===== P3 Compute (9 agents) ===== -->
+<rect x="630" y="365" width="210" height="395" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#00CED1" stroke-width="1.5"/>
+<text x="735" y="388" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="700" fill="#00CED1">P3 — COMPUTE (9)</text>
+
+<rect x="650" y="405" width="170" height="28" rx="4" fill="none" stroke="#00CED1" stroke-width="1"/>
+<text x="735" y="423" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#00CED1">pod-manager</text>
+
+<rect x="650" y="440" width="170" height="28" rx="4" fill="none" stroke="#00CED1" stroke-width="1"/>
+<text x="735" y="458" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#00CED1">health-monitor</text>
+
+<rect x="650" y="475" width="170" height="28" rx="4" fill="none" stroke="#00CED1" stroke-width="1"/>
+<text x="735" y="493" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#00CED1">debugger</text>
+
+<rect x="650" y="510" width="170" height="28" rx="4" fill="none" stroke="#00CED1" stroke-width="1"/>
+<text x="735" y="528" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#00CED1">env-manager</text>
+
+<rect x="650" y="545" width="170" height="28" rx="4" fill="none" stroke="#00CED1" stroke-width="1.5"/>
+<text x="735" y="563" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" font-weight="600" fill="#00CED1">safety-gate</text>
+
+<!-- Sub-agents under safety-gate -->
+<rect x="660" y="590" width="160" height="28" rx="4" fill="none" stroke="#00CED1" stroke-width="1" stroke-dasharray="3,2"/>
+<text x="740" y="608" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#00CED1">notification-hub</text>
+
+<rect x="660" y="625" width="160" height="28" rx="4" fill="none" stroke="#00CED1" stroke-width="1" stroke-dasharray="3,2"/>
+<text x="740" y="643" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#00CED1">compliance-auditor</text>
+
+<rect x="660" y="660" width="160" height="28" rx="4" fill="none" stroke="#00CED1" stroke-width="1" stroke-dasharray="3,2"/>
+<text x="740" y="678" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#00CED1">tools-mapper</text>
+
+<!-- Total label -->
+<rect x="660" y="700" width="160" height="28" rx="4" fill="none" stroke="#00CED1" stroke-width="1" stroke-dasharray="3,2"/>
+<text x="740" y="718" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#00CED1">resource-tracker</text>
+
+<!-- safety-gate -> sub-agents -->
+<line x1="735" y1="573" x2="740" y2="588" stroke="#00CED1" stroke-width="0.8" marker-end="url(#arrow-p3)"/>
+<line x1="735" y1="573" x2="740" y2="623" stroke="#00CED1" stroke-width="0.8" stroke-dasharray="3,2"/>
+<line x1="735" y1="573" x2="740" y2="658" stroke="#00CED1" stroke-width="0.8" stroke-dasharray="3,2"/>
+<line x1="735" y1="573" x2="740" y2="698" stroke="#00CED1" stroke-width="0.8" stroke-dasharray="3,2"/>
+
+<!-- P3 lead -> members -->
+<line x1="600" y1="329" x2="735" y2="403" stroke="#00CED1" stroke-width="1" marker-end="url(#arrow-p3)"/>
+
+<!-- ===== P4 Application (4 agents) ===== -->
+<rect x="860" y="365" width="210" height="220" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#44BB44" stroke-width="1.5"/>
+<text x="965" y="388" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="700" fill="#44BB44">P4 — APPLICATION (4)</text>
+
+<rect x="880" y="405" width="170" height="28" rx="4" fill="none" stroke="#44BB44" stroke-width="1"/>
+<text x="965" y="423" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#44BB44">benchmark-runner</text>
+
+<rect x="880" y="445" width="170" height="28" rx="4" fill="none" stroke="#44BB44" stroke-width="1"/>
+<text x="965" y="463" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#44BB44">paper-drafter</text>
+
+<rect x="880" y="485" width="170" height="28" rx="4" fill="none" stroke="#44BB44" stroke-width="1"/>
+<text x="965" y="503" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#44BB44">presentation-builder</text>
+
+<rect x="880" y="525" width="170" height="28" rx="4" fill="none" stroke="#44BB44" stroke-width="1"/>
+<text x="965" y="543" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" fill="#44BB44">results-packager</text>
+
+<!-- P4 lead -> members -->
+<line x1="830" y1="329" x2="965" y2="403" stroke="#44BB44" stroke-width="1" marker-end="url(#arrow-p4)"/>
+
+<!-- ===== P5 Services (18 agents, 5 sub-groups) ===== -->
+<rect x="30" y="910" width="1130" height="310" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#BBBB22" stroke-width="1.5"/>
+<text x="595" y="935" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#BBBB22">P5 — SERVICES (18 agents, 5 sub-groups)</text>
+
+<!-- Writing sub-group -->
+<rect x="50" y="955" width="200" height="130" rx="6" fill="none" stroke="#BBBB22" stroke-width="1" stroke-dasharray="4,2"/>
+<text x="150" y="975" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" font-weight="600" fill="#BBBB22">Writing</text>
+<rect x="65" y="985" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="150" y="1001" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">research-writer</text>
+<rect x="65" y="1015" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="150" y="1031" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">blog-writer</text>
+<rect x="65" y="1045" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="150" y="1061" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">proofreader</text>
+
+<!-- Viz sub-group -->
+<rect x="265" y="955" width="200" height="165" rx="6" fill="none" stroke="#BBBB22" stroke-width="1" stroke-dasharray="4,2"/>
+<text x="365" y="975" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" font-weight="600" fill="#BBBB22">Visualization</text>
+<rect x="280" y="985" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="365" y="1001" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">diagram-creator</text>
+<rect x="280" y="1015" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="365" y="1031" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">graph-plotter</text>
+<rect x="280" y="1045" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="365" y="1061" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">figure-exporter</text>
+<rect x="280" y="1075" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="365" y="1091" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">slide-designer</text>
+
+<!-- Research sub-group -->
+<rect x="480" y="955" width="200" height="165" rx="6" fill="none" stroke="#BBBB22" stroke-width="1" stroke-dasharray="4,2"/>
+<text x="580" y="975" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" font-weight="600" fill="#BBBB22">Research</text>
+<rect x="495" y="985" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="580" y="1001" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">web-researcher</text>
+<rect x="495" y="1015" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="580" y="1031" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">citation-manager</text>
+<rect x="495" y="1045" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="580" y="1061" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">source-scout</text>
+<rect x="495" y="1075" width="170" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="580" y="1091" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">corpus-extractor</text>
+
+<!-- Knowledge sub-group -->
+<rect x="695" y="955" width="210" height="130" rx="6" fill="none" stroke="#BBBB22" stroke-width="1" stroke-dasharray="4,2"/>
+<text x="800" y="975" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" font-weight="600" fill="#BBBB22">Knowledge</text>
+<rect x="710" y="985" width="180" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="800" y="1001" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">epistemic-developer</text>
+<rect x="710" y="1015" width="180" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="800" y="1031" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">epistemic-synthesizer</text>
+<rect x="710" y="1045" width="180" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="800" y="1061" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">obsidian-updater</text>
+
+<!-- Quality sub-group -->
+<rect x="920" y="955" width="220" height="165" rx="6" fill="none" stroke="#BBBB22" stroke-width="1" stroke-dasharray="4,2"/>
+<text x="1030" y="975" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" font-weight="600" fill="#BBBB22">Quality</text>
+<rect x="935" y="985" width="190" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="1030" y="1001" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">syntax-checker</text>
+<rect x="935" y="1015" width="190" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="1030" y="1031" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">format-linter</text>
+<rect x="935" y="1045" width="190" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="1030" y="1061" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">link-validator</text>
+<rect x="935" y="1075" width="190" height="24" rx="3" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="1030" y="1091" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BBBB22">version-checker</text>
+
+<!-- P5 lead -> services box -->
+<line x1="1050" y1="329" x2="595" y2="908" stroke="#BBBB22" stroke-width="1.2" marker-end="url(#arrow-p5)"/>
+
+<!-- ===== GAUGE Council (12 agents, 4 sub-teams) ===== -->
+<rect x="1200" y="120" width="760" height="430" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#BB44FF" stroke-width="1.5"/>
+<text x="1580" y="148" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#BB44FF">GAUGE COUNCIL (12 agents, 4 sub-teams)</text>
+
+<!-- Theory sub-team -->
+<rect x="1220" y="170" width="170" height="140" rx="6" fill="none" stroke="#BB44FF" stroke-width="1" stroke-dasharray="4,2"/>
+<text x="1305" y="190" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" font-weight="600" fill="#BB44FF">Theory</text>
+<rect x="1230" y="200" width="150" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1305" y="217" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">sheaf-theorist</text>
+<rect x="1230" y="232" width="150" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1305" y="249" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">aql-architect</text>
+<rect x="1230" y="264" width="150" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1305" y="281" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">composition-theorist</text>
+
+<!-- Bridge sub-team -->
+<rect x="1410" y="170" width="170" height="140" rx="6" fill="none" stroke="#BB44FF" stroke-width="1" stroke-dasharray="4,2"/>
+<text x="1495" y="190" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" font-weight="600" fill="#BB44FF">Bridge</text>
+<rect x="1420" y="200" width="150" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1495" y="217" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">wtm-analyst</text>
+<rect x="1420" y="232" width="150" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1495" y="249" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">singularity-hunter</text>
+<rect x="1420" y="264" width="150" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1495" y="281" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">decoder-strategist</text>
+
+<!-- Applied sub-team -->
+<rect x="1600" y="170" width="170" height="140" rx="6" fill="none" stroke="#BB44FF" stroke-width="1" stroke-dasharray="4,2"/>
+<text x="1685" y="190" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" font-weight="600" fill="#BB44FF">Applied</text>
+<rect x="1610" y="200" width="150" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1685" y="217" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">benchmark-strategist</text>
+<rect x="1610" y="232" width="150" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1685" y="249" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">scale-theorist</text>
+<rect x="1610" y="264" width="150" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1685" y="281" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">security-architect</text>
+
+<!-- Governance sub-team -->
+<rect x="1790" y="170" width="150" height="110" rx="6" fill="none" stroke="#BB44FF" stroke-width="1" stroke-dasharray="4,2"/>
+<text x="1865" y="190" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" font-weight="600" fill="#BB44FF">Governance</text>
+<rect x="1800" y="200" width="130" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1865" y="217" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">devils-advocate</text>
+<rect x="1800" y="232" width="130" height="26" rx="3" fill="none" stroke="#BB44FF" stroke-width="0.8"/>
+<text x="1865" y="249" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="#BB44FF">epistemic-arbiter</text>
+
+<!-- wryko -> sub-teams -->
+<line x1="940" y1="142" x2="1198" y2="240" stroke="#BB44FF" stroke-width="1" marker-end="url(#arrow-gauge)"/>
+
+<!-- ==================== ROW 4: DOMAINS ==================== -->
+<text x="60" y="1280" font-family="'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#FF8800">DOMAINS</text>
+
+<!-- D1: S_n -->
+<rect x="50" y="1300" width="200" height="110" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#FF8800" stroke-width="2"/>
+<text x="150" y="1325" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="14" font-weight="700" fill="#FF8800">D1: S_n Groups</text>
+<text x="150" y="1345" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">Symmetric group algebra</text>
+<text x="150" y="1365" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">logician-sn</text>
+<text x="150" y="1380" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">ltta-sn</text>
+<text x="150" y="1395" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">experimentalist-sn</text>
+
+<!-- D2: KG -->
+<rect x="280" y="1300" width="200" height="110" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#FF8800" stroke-width="2"/>
+<text x="380" y="1325" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="14" font-weight="700" fill="#FF8800">D2: KG Triples</text>
+<text x="380" y="1345" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">Knowledge graph structure</text>
+<text x="380" y="1365" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">logician-kg</text>
+<text x="380" y="1380" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">ltta-kg</text>
+<text x="380" y="1395" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">experimentalist-kg</text>
+
+<!-- D3: Mol -->
+<rect x="510" y="1300" width="200" height="110" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#FF8800" stroke-width="2"/>
+<text x="610" y="1325" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="14" font-weight="700" fill="#FF8800">D3: Molecular</text>
+<text x="610" y="1345" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">SMILES / molecular graphs</text>
+<text x="610" y="1365" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">logician-mol</text>
+<text x="610" y="1380" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">ltta-mol</text>
+<text x="610" y="1395" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">experimentalist-mol</text>
+
+<!-- D4: SQL -->
+<rect x="740" y="1300" width="200" height="110" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#FF8800" stroke-width="2"/>
+<text x="840" y="1325" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="14" font-weight="700" fill="#FF8800">D4: Text-to-SQL</text>
+<text x="840" y="1345" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">Relational query algebra</text>
+<text x="840" y="1365" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">logician-sql</text>
+<text x="840" y="1380" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">ltta-sql</text>
+<text x="840" y="1395" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">experimentalist-sql</text>
+
+<!-- D5: DL -->
+<rect x="970" y="1300" width="200" height="110" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="#FF8800" stroke-width="2"/>
+<text x="1070" y="1325" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="14" font-weight="700" fill="#FF8800">D5: Desc. Logic</text>
+<text x="1070" y="1345" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">Description logic ontologies</text>
+<text x="1070" y="1365" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">logician-dl</text>
+<text x="1070" y="1380" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">ltta-dl</text>
+<text x="1070" y="1395" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="9" fill="var(--fg,#e0e0e0)">experimentalist-dl</text>
+
+<!-- Domain connections to P1 agents (orange dashed) -->
+<line x1="150" y1="1298" x2="120" y2="690" stroke="#FF8800" stroke-width="0.8" stroke-dasharray="5,3" marker-end="url(#arrow-domain)"/>
+<line x1="380" y1="1298" x2="120" y2="570" stroke="#FF8800" stroke-width="0.8" stroke-dasharray="5,3" marker-end="url(#arrow-domain)"/>
+<line x1="610" y1="1298" x2="120" y2="610" stroke="#FF8800" stroke-width="0.8" stroke-dasharray="5,3" marker-end="url(#arrow-domain)"/>
+<line x1="840" y1="1298" x2="120" y2="650" stroke="#FF8800" stroke-width="0.8" stroke-dasharray="5,3" marker-end="url(#arrow-domain)"/>
+<line x1="1070" y1="1298" x2="120" y2="530" stroke="#FF8800" stroke-width="0.8" stroke-dasharray="5,3"/>
+
+<!-- Domain connections to P2 experimentalists -->
+<line x1="150" y1="1298" x2="500" y2="435" stroke="#FF8800" stroke-width="0.6" stroke-dasharray="3,4"/>
+<line x1="380" y1="1298" x2="500" y2="470" stroke="#FF8800" stroke-width="0.6" stroke-dasharray="3,4"/>
+<line x1="610" y1="1298" x2="500" y2="505" stroke="#FF8800" stroke-width="0.6" stroke-dasharray="3,4"/>
+<line x1="840" y1="1298" x2="500" y2="540" stroke="#FF8800" stroke-width="0.6" stroke-dasharray="3,4"/>
+<line x1="1070" y1="1298" x2="500" y2="575" stroke="#FF8800" stroke-width="0.6" stroke-dasharray="3,4"/>
+
+<!-- Cross-pillar dotted lines -->
+<!-- P1 logician -> P2 squad-lead (theory informs experiments) -->
+<line x1="260" y1="307" x2="288" y2="307" stroke="var(--fg-dim,#888)" stroke-width="0.8" stroke-dasharray="2,3" marker-end="url(#arrow)"/>
+<!-- P2 -> P3 (experiments need compute) -->
+<line x1="470" y1="307" x2="498" y2="307" stroke="var(--fg-dim,#888)" stroke-width="0.8" stroke-dasharray="2,3" marker-end="url(#arrow)"/>
+<!-- P3 -> P4 (compute serves application) -->
+<line x1="700" y1="307" x2="728" y2="307" stroke="var(--fg-dim,#888)" stroke-width="0.8" stroke-dasharray="2,3" marker-end="url(#arrow)"/>
+<!-- P4 -> P5 (application uses services) -->
+<line x1="930" y1="307" x2="958" y2="307" stroke="var(--fg-dim,#888)" stroke-width="0.8" stroke-dasharray="2,3" marker-end="url(#arrow)"/>
+
+
+<!-- ==================== SIDE PANEL: PIPELINE TIERS ==================== -->
+<rect x="1200" y="600" width="760" height="260" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="var(--border,#333)" stroke-width="1"/>
+<text x="1580" y="628" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="var(--fg,#e0e0e0)">PIPELINE TIERS</text>
+
+<!-- Tier 1 -->
+<rect x="1220" y="645" width="720" height="55" rx="6" fill="none" stroke="#FFD700" stroke-width="1.5"/>
+<text x="1240" y="665" font-family="'SF Mono',Consolas,monospace" font-size="12" font-weight="600" fill="#FFD700">Tier 1: Global</text>
+<text x="1380" y="665" font-family="'Helvetica Neue',Arial,sans-serif" font-size="11" fill="var(--fg-dim,#888)">(Agent Zero + User)</text>
+<text x="1240" y="685" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">Not a loop. User-driven via /convene. Manages: task dispatch, progress, reporting.</text>
+
+<!-- Tier 2 -->
+<rect x="1220" y="710" width="720" height="55" rx="6" fill="none" stroke="#4488FF" stroke-width="1.5"/>
+<text x="1240" y="730" font-family="'SF Mono',Consolas,monospace" font-size="12" font-weight="600" fill="#4488FF">Tier 2: Routine</text>
+<text x="1380" y="730" font-family="'Helvetica Neue',Arial,sans-serif" font-size="11" fill="var(--fg-dim,#888)">(Pillar Leads)</text>
+<text x="1240" y="750" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">Autonomous within MoM scope. Bounded: cost ceiling, retry limit.</text>
+
+<!-- Tier 3 -->
+<rect x="1220" y="775" width="720" height="55" rx="6" fill="none" stroke="#00CED1" stroke-width="1.5"/>
+<text x="1240" y="795" font-family="'SF Mono',Consolas,monospace" font-size="12" font-weight="600" fill="#00CED1">Tier 3: Sub-Routine</text>
+<text x="1410" y="795" font-family="'Helvetica Neue',Arial,sans-serif" font-size="11" fill="var(--fg-dim,#888)">(Workers)</text>
+<text x="1240" y="815" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">Health monitoring, backups, retries. Never escalate to user directly.</text>
+
+<!-- Tier hierarchy arrows -->
+<text x="1580" y="708" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">delegates to</text>
+<text x="1580" y="773" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">delegates to</text>
+
+
+<!-- ==================== SIDE PANEL: INTERACTION PATTERNS ==================== -->
+<rect x="1200" y="890" width="760" height="340" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="var(--border,#333)" stroke-width="1"/>
+<text x="1580" y="918" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="var(--fg,#e0e0e0)">INTERACTION PATTERNS</text>
+
+<!-- Pattern 1: Sync Delegation -->
+<rect x="1220" y="935" width="230" height="80" rx="4" fill="none" stroke="var(--border,#333)" stroke-width="0.8"/>
+<text x="1335" y="955" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" font-weight="600" fill="var(--fg,#e0e0e0)">1. Sync Delegation</text>
+<!-- A -> B -> A -->
+<rect x="1240" y="965" width="30" height="20" rx="3" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1255" y="979" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="8" fill="var(--fg-dim,#888)">A</text>
+<rect x="1310" y="965" width="30" height="20" rx="3" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1325" y="979" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="8" fill="var(--fg-dim,#888)">B</text>
+<rect x="1380" y="965" width="30" height="20" rx="3" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1395" y="979" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="8" fill="var(--fg-dim,#888)">A</text>
+<line x1="1272" y1="975" x2="1308" y2="975" stroke="var(--fg-dim,#888)" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="1342" y1="975" x2="1378" y2="975" stroke="var(--fg-dim,#888)" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="1335" y="1005" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="8" fill="var(--fg-dim,#888)">A -> B -> A</text>
+
+<!-- Pattern 2: Async Fire-and-Forget -->
+<rect x="1460" y="935" width="230" height="80" rx="4" fill="none" stroke="var(--border,#333)" stroke-width="0.8"/>
+<text x="1575" y="955" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" font-weight="600" fill="var(--fg,#e0e0e0)">2. Async Fire-and-Forget</text>
+<rect x="1490" y="965" width="30" height="20" rx="3" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1505" y="979" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="8" fill="var(--fg-dim,#888)">A</text>
+<rect x="1580" y="965" width="30" height="20" rx="3" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1595" y="979" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="8" fill="var(--fg-dim,#888)">B</text>
+<line x1="1522" y1="975" x2="1578" y2="975" stroke="var(--fg-dim,#888)" stroke-width="1" stroke-dasharray="4,2" marker-end="url(#arrow)"/>
+<text x="1575" y="1005" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="8" fill="var(--fg-dim,#888)">A -> B (background)</text>
+
+<!-- Pattern 3: Broadcast Fan-Out -->
+<rect x="1700" y="935" width="240" height="80" rx="4" fill="none" stroke="var(--border,#333)" stroke-width="0.8"/>
+<text x="1820" y="955" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" font-weight="600" fill="var(--fg,#e0e0e0)">3. Broadcast Fan-Out</text>
+<rect x="1730" y="968" width="25" height="18" rx="3" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1742" y="981" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">A</text>
+<rect x="1790" y="960" width="22" height="15" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.6"/>
+<text x="1801" y="971" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">B</text>
+<rect x="1820" y="960" width="22" height="15" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.6"/>
+<text x="1831" y="971" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">C</text>
+<rect x="1850" y="960" width="22" height="15" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.6"/>
+<text x="1861" y="971" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">D</text>
+<rect x="1880" y="960" width="22" height="15" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.6"/>
+<text x="1891" y="971" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">E</text>
+<line x1="1756" y1="975" x2="1788" y2="968" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<line x1="1756" y1="977" x2="1818" y2="968" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<line x1="1756" y1="977" x2="1848" y2="968" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<line x1="1756" y1="977" x2="1878" y2="968" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<text x="1820" y="1005" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="8" fill="var(--fg-dim,#888)">A -> {B,C,D,E}</text>
+
+<!-- Pattern 4: Feedback Loop -->
+<rect x="1220" y="1025" width="230" height="80" rx="4" fill="none" stroke="var(--border,#333)" stroke-width="0.8"/>
+<text x="1335" y="1045" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" font-weight="600" fill="var(--fg,#e0e0e0)">4. Feedback Loop</text>
+<rect x="1240" y="1060" width="22" height="16" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1251" y="1072" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">A</text>
+<rect x="1290" y="1052" width="22" height="16" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1301" y="1064" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">B</text>
+<rect x="1340" y="1052" width="22" height="16" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1351" y="1064" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">C</text>
+<rect x="1390" y="1052" width="22" height="16" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1401" y="1064" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">D</text>
+<line x1="1263" y1="1065" x2="1288" y2="1060" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<line x1="1313" y1="1060" x2="1338" y2="1060" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<line x1="1363" y1="1060" x2="1388" y2="1060" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<path d="M1401,1070 Q1401,1090 1251,1090 Q1240,1090 1240,1078" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<text x="1335" y="1100" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="8" fill="var(--fg-dim,#888)">A -> B -> C -> D -> A</text>
+
+<!-- Pattern 5: Cross-Pillar Handoff -->
+<rect x="1460" y="1025" width="230" height="80" rx="4" fill="none" stroke="var(--border,#333)" stroke-width="0.8"/>
+<text x="1575" y="1045" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" font-weight="600" fill="var(--fg,#e0e0e0)">5. Cross-Pillar Handoff</text>
+<rect x="1475" y="1060" width="22" height="14" rx="2" fill="none" stroke="#FF4444" stroke-width="0.8"/>
+<text x="1486" y="1071" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="#FF4444">P1</text>
+<rect x="1510" y="1060" width="22" height="14" rx="2" fill="none" stroke="#4488FF" stroke-width="0.8"/>
+<text x="1521" y="1071" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="#4488FF">P2</text>
+<rect x="1545" y="1060" width="22" height="14" rx="2" fill="none" stroke="#00CED1" stroke-width="0.8"/>
+<text x="1556" y="1071" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="#00CED1">P3</text>
+<rect x="1580" y="1060" width="22" height="14" rx="2" fill="none" stroke="#44BB44" stroke-width="0.8"/>
+<text x="1591" y="1071" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="#44BB44">P4</text>
+<rect x="1615" y="1060" width="22" height="14" rx="2" fill="none" stroke="#BBBB22" stroke-width="0.8"/>
+<text x="1626" y="1071" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="#BBBB22">P5</text>
+<line x1="1498" y1="1067" x2="1508" y2="1067" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<line x1="1533" y1="1067" x2="1543" y2="1067" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<line x1="1568" y1="1067" x2="1578" y2="1067" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<line x1="1603" y1="1067" x2="1613" y2="1067" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<text x="1575" y="1100" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="8" fill="var(--fg-dim,#888)">P1 -> P2 -> P3 -> P4 -> P5</text>
+
+<!-- Pattern 6: Approval Gate -->
+<rect x="1700" y="1025" width="240" height="80" rx="4" fill="none" stroke="var(--border,#333)" stroke-width="0.8"/>
+<text x="1820" y="1045" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="10" font-weight="600" fill="var(--fg,#e0e0e0)">6. Approval Gate</text>
+<rect x="1730" y="1060" width="25" height="16" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1742" y="1072" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">A</text>
+<rect x="1790" y="1055" width="50" height="25" rx="2" fill="none" stroke="#FFD700" stroke-width="1.2"/>
+<text x="1815" y="1072" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="8" font-weight="600" fill="#FFD700">GATE</text>
+<rect x="1870" y="1060" width="25" height="16" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8"/>
+<text x="1882" y="1072" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="7" fill="var(--fg-dim,#888)">B</text>
+<line x1="1756" y1="1068" x2="1788" y2="1068" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<line x1="1842" y1="1068" x2="1868" y2="1068" stroke="var(--fg-dim,#888)" stroke-width="0.7" marker-end="url(#arrow)"/>
+<text x="1820" y="1100" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="8" fill="var(--fg-dim,#888)">A -> [GATE] -> B</text>
+
+
+<!-- ==================== LEGEND ==================== -->
+<rect x="1200" y="1260" width="760" height="160" rx="8" fill="var(--panel-bg,rgba(255,255,255,0.03))" stroke="var(--border,#333)" stroke-width="1"/>
+<text x="1580" y="1288" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="var(--fg,#e0e0e0)">LEGEND</text>
+
+<!-- Connection types -->
+<line x1="1230" y1="1315" x2="1310" y2="1315" stroke="var(--fg-dim,#888)" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="1320" y="1319" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">delegates_to (downward)</text>
+
+<line x1="1230" y1="1340" x2="1310" y2="1340" stroke="var(--fg-dim,#888)" stroke-width="1" stroke-dasharray="6,3" marker-end="url(#arrow)"/>
+<text x="1320" y="1344" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">reports_to (upward, lighter)</text>
+
+<line x1="1230" y1="1365" x2="1310" y2="1365" stroke="var(--fg-dim,#888)" stroke-width="0.8" stroke-dasharray="2,3" marker-end="url(#arrow)"/>
+<text x="1320" y="1369" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">cross-pillar delegation</text>
+
+<line x1="1230" y1="1390" x2="1310" y2="1390" stroke="#FF8800" stroke-width="0.8" stroke-dasharray="5,3" marker-end="url(#arrow-domain)"/>
+<text x="1320" y="1394" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">domain reference</text>
+
+<!-- Pillar colors -->
+<rect x="1560" y="1305" width="14" height="14" rx="2" fill="none" stroke="#FFD700" stroke-width="2"/>
+<text x="1582" y="1317" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="#FFD700">P0 Governance</text>
+<rect x="1700" y="1305" width="14" height="14" rx="2" fill="none" stroke="#FF4444" stroke-width="2"/>
+<text x="1722" y="1317" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="#FF4444">P1 Math/Theory</text>
+<rect x="1840" y="1305" width="14" height="14" rx="2" fill="none" stroke="#4488FF" stroke-width="2"/>
+<text x="1862" y="1317" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="#4488FF">P2 Experimental</text>
+
+<rect x="1560" y="1330" width="14" height="14" rx="2" fill="none" stroke="#00CED1" stroke-width="2"/>
+<text x="1582" y="1342" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="#00CED1">P3 Compute</text>
+<rect x="1700" y="1330" width="14" height="14" rx="2" fill="none" stroke="#44BB44" stroke-width="2"/>
+<text x="1722" y="1342" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="#44BB44">P4 Application</text>
+<rect x="1840" y="1330" width="14" height="14" rx="2" fill="none" stroke="#BBBB22" stroke-width="2"/>
+<text x="1862" y="1342" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="#BBBB22">P5 Services</text>
+
+<rect x="1560" y="1355" width="14" height="14" rx="2" fill="none" stroke="#BB44FF" stroke-width="2"/>
+<text x="1582" y="1367" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="#BB44FF">GAUGE Council</text>
+<rect x="1700" y="1355" width="14" height="14" rx="2" fill="none" stroke="#FF8800" stroke-width="2"/>
+<text x="1722" y="1367" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="#FF8800">Domains</text>
+
+<!-- Box types -->
+<rect x="1560" y="1385" width="40" height="14" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="1"/>
+<text x="1612" y="1396" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">Primary agent</text>
+<rect x="1750" y="1385" width="40" height="14" rx="2" fill="none" stroke="var(--fg-dim,#888)" stroke-width="0.8" stroke-dasharray="3,2"/>
+<text x="1802" y="1396" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">Sub-agent / delegate</text>
+
+
+<!-- ==================== BOTTOM STATS BAR ==================== -->
+<rect x="0" y="1460" width="2000" height="50" fill="var(--panel-bg,rgba(255,255,255,0.03))"/>
+<line x1="0" y1="1460" x2="2000" y2="1460" stroke="var(--border,#333)" stroke-width="1"/>
+<text x="1000" y="1490" text-anchor="middle" font-family="'SF Mono',Consolas,monospace" font-size="13" fill="var(--fg-dim,#888)">56 Agents | 6 Pillars | 5 Domains | 12 Sequences | 8 Cascades | 13 Schemas | 79 Memory Files | 62 Protocols</text>
+
+<!-- Version stamp -->
+<text x="1000" y="1535" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-size="10" fill="var(--fg-dim,#888)">v2.0 — March 2026 — Post-fix: all 56 agents connected</text>
+
+</svg>
+</div>
+</div>
+
+<script>
+let currentZoom = 1;
+const wrap = document.getElementById('svgWrap');
+
+function toggleTheme() {
+  document.body.classList.toggle('light-mode');
+  const btn = document.getElementById('themeBtn');
+  btn.textContent = document.body.classList.contains('light-mode') ? 'Dark Mode' : 'Print Mode';
+}
+
+function zoomIn() {
+  currentZoom = Math.min(currentZoom + 0.15, 3);
+  wrap.style.transform = `scale(${currentZoom})`;
+}
+
+function zoomOut() {
+  currentZoom = Math.max(currentZoom - 0.15, 0.3);
+  wrap.style.transform = `scale(${currentZoom})`;
+}
+
+function fitScreen() {
+  const vw = window.innerWidth;
+  const svgW = 2000;
+  currentZoom = Math.min(vw / svgW, 1);
+  wrap.style.transform = `scale(${currentZoom})`;
+}
+
+// Fit on load
+window.addEventListener('load', fitScreen);
+window.addEventListener('resize', fitScreen);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pipeline Theater — Flow Animations</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0a1a;
+  --panel: rgba(255,255,255,0.04);
+  --panel-border: rgba(255,255,255,0.08);
+  --panel-hover: rgba(255,255,255,0.08);
+  --text: #e0e0e0;
+  --text-dim: #888;
+  --gold: #FFD700;
+  --red: #FF4444;
+  --blue: #4488FF;
+  --cyan: #00CED1;
+  --green: #44BB44;
+  --yellow: #BBBB22;
+  --purple: #BB44FF;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+/* Background animated gradient */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 800px 600px at 20% 30%, rgba(68,136,255,0.06), transparent),
+    radial-gradient(ellipse 600px 800px at 80% 70%, rgba(187,68,255,0.05), transparent),
+    radial-gradient(ellipse 900px 400px at 50% 50%, rgba(0,206,209,0.03), transparent);
+  z-index: 0;
+  animation: bgPulse 12s ease-in-out infinite alternate;
+}
+@keyframes bgPulse {
+  0% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 280px 1fr 300px;
+  grid-template-rows: auto 1fr auto;
+  height: 100vh;
+  gap: 0;
+}
+
+/* Header */
+.header {
+  grid-column: 1 / -1;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--panel-border);
+  background: rgba(10,10,26,0.8);
+  backdrop-filter: blur(20px);
+}
+.header h1 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+.header h1 span {
+  font-weight: 300;
+  color: var(--text-dim);
+}
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.speed-btn {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  color: var(--text-dim);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s;
+}
+.speed-btn.active {
+  color: var(--cyan);
+  border-color: rgba(0,206,209,0.4);
+  background: rgba(0,206,209,0.1);
+}
+.speed-btn:hover { background: var(--panel-hover); }
+
+/* Sidebar */
+.sidebar {
+  grid-row: 2;
+  padding: 16px;
+  border-right: 1px solid var(--panel-border);
+  overflow-y: auto;
+  background: rgba(10,10,26,0.5);
+  backdrop-filter: blur(10px);
+}
+.sidebar-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-dim);
+  margin-bottom: 12px;
+  padding: 0 4px;
+}
+
+.flow-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  position: relative;
+  overflow: hidden;
+}
+.flow-card::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  border-radius: 3px 0 0 3px;
+  background: var(--text-dim);
+  transition: all 0.25s;
+}
+.flow-card:hover {
+  background: var(--panel-hover);
+  border-color: rgba(255,255,255,0.12);
+  transform: translateX(2px);
+}
+.flow-card.active {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.15);
+}
+.flow-card .flow-num {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.flow-card .flow-name {
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+.flow-card .flow-steps {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* Main visualization area */
+.main {
+  grid-row: 2;
+  position: relative;
+  overflow: hidden;
+}
+.main svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Right panel */
+.right-panel {
+  grid-row: 2;
+  padding: 16px;
+  border-left: 1px solid var(--panel-border);
+  overflow-y: auto;
+  background: rgba(10,10,26,0.5);
+  backdrop-filter: blur(10px);
+}
+.panel-section {
+  margin-bottom: 20px;
+}
+.panel-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+.flow-description {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-dim);
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+}
+.step-detail {
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+}
+.step-detail .agent-name {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.step-detail .agent-pillar {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+.step-detail .agent-action {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.step-detail .agent-output {
+  font-size: 12px;
+  padding: 6px 10px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 6px;
+  border-left: 2px solid var(--cyan);
+  color: var(--text-dim);
+}
+.step-detail .step-badge {
+  display: inline-block;
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-right: 4px;
+  margin-bottom: 6px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.badge-parallel { background: rgba(0,206,209,0.15); color: var(--cyan); }
+.badge-conditional { background: rgba(255,68,68,0.15); color: var(--red); }
+.badge-optional { background: rgba(187,187,34,0.15); color: var(--yellow); }
+.badge-blocking { background: rgba(255,68,68,0.2); color: var(--red); }
+.badge-always { background: rgba(68,187,68,0.15); color: var(--green); }
+.badge-cycle { background: rgba(187,68,255,0.15); color: var(--purple); }
+
+/* Timeline bar */
+.timeline {
+  grid-column: 1 / -1;
+  padding: 12px 24px;
+  border-top: 1px solid var(--panel-border);
+  background: rgba(10,10,26,0.9);
+  backdrop-filter: blur(20px);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.transport-btn {
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+.transport-btn:hover {
+  background: var(--panel-hover);
+  border-color: rgba(255,255,255,0.15);
+}
+.transport-btn.playing {
+  border-color: rgba(0,206,209,0.4);
+  background: rgba(0,206,209,0.1);
+  color: var(--cyan);
+}
+
+.scrubber-wrap {
+  flex: 1;
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: center;
+}
+.scrubber-track {
+  width: 100%;
+  height: 4px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 2px;
+  position: relative;
+  cursor: pointer;
+}
+.scrubber-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--cyan);
+  width: 0%;
+  transition: width 0.15s ease;
+  box-shadow: 0 0 8px rgba(0,206,209,0.3);
+}
+.scrubber-dots {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  pointer-events: none;
+}
+.scrubber-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  transition: all 0.2s;
+  position: relative;
+}
+.scrubber-dot.active {
+  background: var(--cyan);
+  box-shadow: 0 0 8px rgba(0,206,209,0.5);
+  transform: scale(1.3);
+}
+.scrubber-dot.passed {
+  background: rgba(0,206,209,0.4);
+}
+
+.step-counter {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  min-width: 80px;
+  text-align: right;
+}
+.step-counter span { color: var(--cyan); }
+
+/* SVG styles */
+svg text { font-family: 'Inter', sans-serif; }
+
+.node-glow {
+  filter: url(#glow);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.node-glow.visible { opacity: 1; }
+
+.edge-path {
+  fill: none;
+  stroke: rgba(255,255,255,0.1);
+  stroke-width: 2;
+  transition: stroke 0.3s;
+}
+.edge-path.active {
+  stroke: rgba(255,255,255,0.3);
+}
+
+.orb {
+  transition: opacity 0.3s;
+}
+
+/* Animated neon border on active flow card */
+.flow-card.active::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--cyan), var(--purple), var(--cyan));
+  background-size: 200% 200%;
+  animation: borderShift 3s linear infinite;
+  z-index: -1;
+  opacity: 0.3;
+}
+@keyframes borderShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+/* Pulse animation for active nodes */
+@keyframes nodePulse {
+  0% { r: 22; opacity: 0.8; }
+  50% { r: 26; opacity: 1; }
+  100% { r: 22; opacity: 0.8; }
+}
+@keyframes orbTravel {
+  0% { offset-distance: 0%; }
+  100% { offset-distance: 100%; }
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-in { animation: fadeInUp 0.3s ease forwards; }
+
+/* Ring animations for Flow 3 */
+@keyframes ringPulse {
+  0% { stroke-opacity: 0.1; }
+  50% { stroke-opacity: 0.3; }
+  100% { stroke-opacity: 0.1; }
+}
+
+/* Cascade ripple for Flow 6 */
+@keyframes ripple {
+  0% { r: 0; opacity: 0.6; }
+  100% { r: 60; opacity: 0; }
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <h1>Pipeline Theater <span>— Flow Animations</span></h1>
+    <div class="header-controls">
+      <span style="font-size:11px;color:var(--text-dim);margin-right:4px;">Speed</span>
+      <button class="speed-btn" data-speed="0.5">0.5x</button>
+      <button class="speed-btn active" data-speed="1">1x</button>
+      <button class="speed-btn" data-speed="2">2x</button>
+    </div>
+  </header>
+
+  <aside class="sidebar">
+    <div class="sidebar-title">Flows</div>
+    <div id="flow-list"></div>
+  </aside>
+
+  <main class="main" id="main-area">
+    <svg id="viz" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow-strong" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="12" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow-soft" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <radialGradient id="orb-grad-cyan" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff" stop-opacity="0.9"/>
+          <stop offset="40%" stop-color="var(--cyan)" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="var(--cyan)" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="orb-grad-gold" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff" stop-opacity="0.9"/>
+          <stop offset="40%" stop-color="var(--gold)" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="var(--gold)" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="orb-grad-purple" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff" stop-opacity="0.9"/>
+          <stop offset="40%" stop-color="var(--purple)" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="var(--purple)" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="orb-grad-red" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff" stop-opacity="0.9"/>
+          <stop offset="40%" stop-color="var(--red)" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="var(--red)" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="orb-grad-green" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff" stop-opacity="0.9"/>
+          <stop offset="40%" stop-color="var(--green)" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="var(--green)" stop-opacity="0"/>
+        </radialGradient>
+        <!-- Arrow marker -->
+        <marker id="arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6" fill="rgba(255,255,255,0.25)"/>
+        </marker>
+        <marker id="arrow-active" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6" fill="rgba(255,255,255,0.5)"/>
+        </marker>
+      </defs>
+    </svg>
+  </main>
+
+  <aside class="right-panel" id="right-panel">
+    <div class="panel-section">
+      <div class="panel-label">Description</div>
+      <div class="flow-description" id="flow-desc">Select a flow from the sidebar to begin.</div>
+    </div>
+    <div class="panel-section">
+      <div class="panel-label">Current Step</div>
+      <div class="step-detail" id="step-detail">
+        <div style="color:var(--text-dim);font-size:13px;">No step selected</div>
+      </div>
+    </div>
+    <div class="panel-section" id="legend-section">
+      <div class="panel-label">Legend</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;"><span style="width:10px;height:10px;border-radius:50%;background:var(--gold);display:inline-block;"></span> P0 Governance</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;"><span style="width:10px;height:10px;border-radius:50%;background:var(--red);display:inline-block;"></span> P1 Math/Theory</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;"><span style="width:10px;height:10px;border-radius:50%;background:var(--blue);display:inline-block;"></span> P2 Experimental</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;"><span style="width:10px;height:10px;border-radius:50%;background:var(--cyan);display:inline-block;"></span> P3 Compute</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;"><span style="width:10px;height:10px;border-radius:50%;background:var(--green);display:inline-block;"></span> P4 Application</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;"><span style="width:10px;height:10px;border-radius:50%;background:var(--yellow);display:inline-block;"></span> P5 Services</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;"><span style="width:10px;height:10px;border-radius:50%;background:var(--purple);display:inline-block;"></span> GAUGE Council</div>
+      </div>
+    </div>
+  </aside>
+
+  <footer class="timeline">
+    <button class="transport-btn" id="btn-reset" title="Reset">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="2" y="2" width="10" height="10" rx="1" fill="currentColor"/></svg>
+    </button>
+    <button class="transport-btn" id="btn-play" title="Play/Pause">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" id="play-icon"><path d="M3,1 L12,7 L3,13 Z" fill="currentColor"/></svg>
+    </button>
+    <button class="transport-btn" id="btn-step" title="Step Forward">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2,1 L8,7 L2,13 Z" fill="currentColor"/><rect x="9" y="1" width="3" height="12" rx="1" fill="currentColor"/></svg>
+    </button>
+    <div class="scrubber-wrap">
+      <div class="scrubber-track" id="scrubber-track">
+        <div class="scrubber-fill" id="scrubber-fill"></div>
+        <div class="scrubber-dots" id="scrubber-dots"></div>
+      </div>
+    </div>
+    <div class="step-counter" id="step-counter">Step <span>0</span> / 0</div>
+  </footer>
+</div>
+
+<script>
+// ============ DATA ============
+const COLORS = {
+  P0: '#FFD700', P1: '#FF4444', P2: '#4488FF', P3: '#00CED1',
+  P4: '#44BB44', P5: '#BBBB22', GAUGE: '#BB44FF'
+};
+
+const flows = [
+  {
+    id: 'experiment',
+    num: '01',
+    name: 'Full Experiment Pipeline',
+    stepCount: 12,
+    color: COLORS.P3,
+    description: 'End-to-end experiment execution from cost estimation through GPU deployment, monitoring, analysis, and cleanup. Demonstrates parallel execution, conditional branching, and guaranteed cleanup.',
+    steps: [
+      { agent: 'squad-lead', pillar: 'P2', action: 'Estimates cost, GPU requirements, and time', output: 'Cost estimate JSON', badges: [] },
+      { agent: 'dev-optimizer', pillar: 'P2', action: 'Reviews experiment code for correctness and efficiency', output: 'Code review report', badges: [] },
+      { agent: 'safety-gate', pillar: 'P3', action: 'Checks cost ceiling, validates config against constraints', output: 'Approval / Rejection', badges: ['blocking'] },
+      { agent: 'pod-manager', pillar: 'P3', action: 'Creates RunPod GPU pod with specified config', output: 'pod_id', badges: [] },
+      { agent: 'pipeline-runner', pillar: 'P3', action: 'Launches experiment script on GPU pod', output: 'Process handle', badges: [] },
+      { agent: 'health-monitor', pillar: 'P3', action: 'Monitors GPU utilization, memory, temperature', output: 'Health stream', badges: ['parallel'] },
+      { agent: 'debugger', pillar: 'P3', action: 'Diagnoses failure, may trigger retry loop', output: 'Fix or escalation', badges: ['conditional'] },
+      { agent: 'application-lead', pillar: 'P4', action: 'Analyzes results with statistical tests', output: 'Metrics + analysis', badges: [] },
+      { agent: 'paper-drafter', pillar: 'P4', action: 'Drafts paper section from results', output: 'LaTeX section', badges: ['optional'] },
+      { agent: 'notification-hub', pillar: 'P3', action: 'Broadcasts completion event to all listeners', output: 'Event published', badges: [] },
+      { agent: 'pod-manager', pillar: 'P3', action: 'Terminates and cleans up GPU pod', output: 'Pod destroyed', badges: ['always'] },
+      { agent: 'agent-zero', pillar: 'P0', action: 'Receives final consolidated report', output: 'Archived report', badges: [] },
+    ]
+  },
+  {
+    id: 'cross-pillar',
+    num: '02',
+    name: 'Cross-Pillar Handoff',
+    stepCount: 5,
+    color: COLORS.P1,
+    description: 'Theory-to-production pipeline crossing all 5 pillars. Shows how a formal mathematical claim traverses experiment design, GPU execution, result analysis, and documentation.',
+    steps: [
+      { agent: 'logician', pillar: 'P1', action: 'Develops theory, formalizes epistemic claim', output: 'Formal claim + proof sketch', badges: [] },
+      { agent: 'squad-lead', pillar: 'P2', action: 'Receives claim, designs falsifiable experiment', output: 'Experiment design doc', badges: [] },
+      { agent: 'pipeline-runner', pillar: 'P3', action: 'Executes experiment on GPU infrastructure', output: 'Raw results JSON', badges: [] },
+      { agent: 'application-lead', pillar: 'P4', action: 'Screens results for statistical significance and applicability', output: 'Analysis report', badges: [] },
+      { agent: 'services-lead', pillar: 'P5', action: 'Updates vault, writes paper sections, creates visualizations', output: 'Documentation artifacts', badges: [] },
+    ]
+  },
+  {
+    id: 'gauge',
+    num: '03',
+    name: 'GAUGE Deliberation',
+    stepCount: 7,
+    color: COLORS.GAUGE,
+    description: 'The GAUGE research council: 11 specialists debate in parallel, challenged by a devil\'s advocate, synthesized by a moderator, and ruled on by an epistemic arbiter. Consensus-driven research governance.',
+    steps: [
+      { agent: 'agent-zero', pillar: 'P0', action: 'Poses research question to GAUGE council', output: 'Question + context', badges: [] },
+      { agent: 'wryko-moderator', pillar: 'GAUGE', action: 'Receives question, fans out to all specialists', output: 'Structured prompt per specialist', badges: [] },
+      { agent: '11 specialists', pillar: 'GAUGE', action: 'All activate in parallel: sheaf-theorist, aql-architect, composition-theorist, wtm-analyst, singularity-hunter, decoder-strategist, benchmark-strategist, scale-theorist, security-architect, devils-advocate, epistemic-arbiter', output: '11 position papers', badges: ['parallel'] },
+      { agent: 'devils-advocate', pillar: 'GAUGE', action: 'Challenges all positions, finds weaknesses', output: 'Critique document', badges: [] },
+      { agent: 'wryko-moderator', pillar: 'GAUGE', action: 'Synthesizes 11 positions into consensus view', output: 'Synthesis document', badges: [] },
+      { agent: 'epistemic-arbiter', pillar: 'GAUGE', action: 'Renders final ruling with certainty level', output: 'Ruling + certainty %', badges: [] },
+      { agent: 'agent-zero', pillar: 'P0', action: 'Receives ruling, updates proof programme', output: 'Updated programme', badges: [] },
+    ]
+  },
+  {
+    id: 'feedback',
+    num: '04',
+    name: 'Feedback Loop',
+    stepCount: 5,
+    color: COLORS.P1,
+    description: 'Iterative Plan-Theory-Test-Evaluate cycle within the Math/Theory pillar. Cycles until convergence, building certainty with each iteration. Shows how hypotheses are refined through rigorous testing.',
+    steps: [
+      { agent: 'logician-planner', pillar: 'P1', action: 'Plans next hypothesis based on prior results', output: 'Hypothesis', badges: ['cycle'] },
+      { agent: 'logician', pillar: 'P1', action: 'Develops formal theory for hypothesis', output: 'Formal theory', badges: ['cycle'] },
+      { agent: 'ltta', pillar: 'P1', action: 'Derives testable predictions and runs tests', output: 'Test results', badges: ['cycle'] },
+      { agent: 'feedback-loop', pillar: 'P1', action: 'Evaluates results against convergence criteria', output: 'Converged? Y/N', badges: ['cycle'] },
+      { agent: 'EXIT', pillar: 'P1', action: 'Loop converged! Results exported to next pillar.', output: 'Converged theory', badges: [] },
+    ]
+  },
+  {
+    id: 'tiers',
+    num: '05',
+    name: 'Three-Tier Control',
+    stepCount: 6,
+    color: COLORS.P0,
+    description: 'Hierarchical control architecture: Tier 1 (Global/Agent Zero) sets direction, Tier 2 (Pillar Leads) autonomously execute within bounds, Tier 3 (Workers) handle sub-routine tasks. Escalations flow outward.',
+    steps: [
+      { agent: 'User', pillar: 'P0', action: 'Gives direction via /convene command', output: 'Directive', badges: [] },
+      { agent: 'agent-zero', pillar: 'P0', action: 'Produces Minutes of Meeting defining scope and budget', output: 'MoM document', badges: [] },
+      { agent: 'pillar-leads', pillar: 'P2', action: 'Autonomously execute MoM action items within cost ceiling', output: 'Work packages', badges: [] },
+      { agent: 'workers', pillar: 'P3', action: 'Health monitoring, backups, retries — never contact user', output: 'Status updates', badges: [] },
+      { agent: 'ESCALATION', pillar: 'P3', action: 'Worker scope exceeded — escalates to Tier 2 pillar lead', output: 'Escalation event', badges: ['conditional'] },
+      { agent: 'ESCALATION', pillar: 'P0', action: 'Pillar lead scope exceeded — escalates to Agent Zero', output: 'Critical escalation', badges: ['conditional'] },
+    ]
+  },
+  {
+    id: 'cascade',
+    num: '06',
+    name: 'On-Complete Cascade',
+    stepCount: 8,
+    color: COLORS.P4,
+    description: 'Event-driven chain triggered when an experiment finishes. Each step triggers the next in a domino/cascade pattern, crossing pillar boundaries as work transforms from raw data to documented knowledge.',
+    steps: [
+      { agent: 'TRIGGER', pillar: 'P3', action: 'Experiment produces results JSON file', output: 'results.json', badges: [] },
+      { agent: 'pipeline-runner', pillar: 'P3', action: 'Validates results against expected schema', output: 'Validated results', badges: [] },
+      { agent: 'application-lead', pillar: 'P4', action: 'Runs statistical analysis pipeline', output: 'Analysis + metrics', badges: [] },
+      { agent: 'epistemic-developer', pillar: 'P5', action: 'Updates epistemic claims based on evidence', output: 'Updated claims', badges: [] },
+      { agent: 'obsidian-updater', pillar: 'P5', action: 'Syncs Obsidian vault with new results', output: 'Vault updated', badges: [] },
+      { agent: 'research-writer', pillar: 'P5', action: 'Drafts results section for paper', output: 'Paper section', badges: [] },
+      { agent: 'services-lead', pillar: 'P5', action: 'Coordinates memory propagation across agents', output: 'Memory synced', badges: [] },
+      { agent: 'agent-zero', pillar: 'P0', action: 'Receives summary, commits to git', output: 'Git commit', badges: [] },
+    ]
+  }
+];
+
+// ============ STATE ============
+let currentFlow = null;
+let currentStep = -1;
+let isPlaying = false;
+let playTimer = null;
+let speed = 1;
+let animFrame = null;
+
+// ============ DOM REFS ============
+const svg = document.getElementById('viz');
+const flowList = document.getElementById('flow-list');
+const flowDesc = document.getElementById('flow-desc');
+const stepDetail = document.getElementById('step-detail');
+const stepCounter = document.getElementById('step-counter');
+const scrubberFill = document.getElementById('scrubber-fill');
+const scrubberDots = document.getElementById('scrubber-dots');
+const scrubberTrack = document.getElementById('scrubber-track');
+const btnPlay = document.getElementById('btn-play');
+const btnReset = document.getElementById('btn-reset');
+const btnStep = document.getElementById('btn-step');
+const playIcon = document.getElementById('play-icon');
+const mainArea = document.getElementById('main-area');
+
+// ============ INIT ============
+function init() {
+  buildFlowList();
+  setupControls();
+  selectFlow(flows[0]);
+}
+
+function buildFlowList() {
+  flows.forEach(f => {
+    const card = document.createElement('div');
+    card.className = 'flow-card';
+    card.dataset.flowId = f.id;
+    card.innerHTML = `
+      <div class="flow-num" style="color:${f.color}">Flow ${f.num}</div>
+      <div class="flow-name">${f.name}</div>
+      <div class="flow-steps">${f.stepCount} steps</div>
+    `;
+    card.style.cssText = `--card-color: ${f.color}`;
+    card.querySelector('.flow-card, .flow-num').closest('.flow-card').addEventListener('click', () => selectFlow(f));
+    // Set the left border color
+    card.style.setProperty('--c', f.color);
+    flowList.appendChild(card);
+  });
+  // Style the left borders
+  document.querySelectorAll('.flow-card').forEach(c => {
+    c.style.borderLeftColor = 'transparent';
+  });
+}
+
+function setupControls() {
+  btnPlay.addEventListener('click', togglePlay);
+  btnReset.addEventListener('click', resetAnimation);
+  btnStep.addEventListener('click', stepForward);
+
+  document.querySelectorAll('.speed-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      speed = parseFloat(btn.dataset.speed);
+    });
+  });
+
+  scrubberTrack.addEventListener('click', e => {
+    if (!currentFlow) return;
+    const rect = scrubberTrack.getBoundingClientRect();
+    const pct = (e.clientX - rect.left) / rect.width;
+    const step = Math.round(pct * (currentFlow.steps.length - 1));
+    goToStep(step);
+  });
+}
+
+// ============ FLOW SELECTION ============
+function selectFlow(flow) {
+  stopPlay();
+  currentFlow = flow;
+  currentStep = -1;
+
+  document.querySelectorAll('.flow-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.flowId === flow.id);
+    const isActive = c.dataset.flowId === flow.id;
+    c.querySelector('::before');
+  });
+  // Update left bar color
+  document.querySelectorAll('.flow-card').forEach(c => {
+    const fid = c.dataset.flowId;
+    const f = flows.find(x => x.id === fid);
+    const isActive = fid === flow.id;
+    c.style.borderLeft = `3px solid ${isActive ? f.color : 'rgba(255,255,255,0.08)'}`;
+  });
+
+  flowDesc.textContent = flow.description;
+  flowDesc.className = 'flow-description fade-in';
+
+  buildScrubber();
+  updateStepCounter();
+  renderFlow(flow);
+  goToStep(0);
+}
+
+function buildScrubber() {
+  scrubberDots.innerHTML = '';
+  if (!currentFlow) return;
+  currentFlow.steps.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'scrubber-dot';
+    dot.title = `Step ${i + 1}`;
+    scrubberDots.appendChild(dot);
+  });
+}
+
+function updateStepCounter() {
+  if (!currentFlow) {
+    stepCounter.innerHTML = 'Step <span>0</span> / 0';
+    return;
+  }
+  const total = currentFlow.steps.length;
+  const cur = Math.max(0, currentStep + 1);
+  stepCounter.innerHTML = `Step <span>${cur}</span> / ${total}`;
+}
+
+function updateScrubber() {
+  if (!currentFlow) return;
+  const total = currentFlow.steps.length;
+  const pct = total > 1 ? ((currentStep) / (total - 1)) * 100 : 0;
+  scrubberFill.style.width = Math.max(0, pct) + '%';
+
+  document.querySelectorAll('.scrubber-dot').forEach((dot, i) => {
+    dot.classList.toggle('active', i === currentStep);
+    dot.classList.toggle('passed', i < currentStep);
+  });
+}
+
+// ============ STEP CONTROL ============
+function goToStep(step) {
+  if (!currentFlow) return;
+  currentStep = Math.max(0, Math.min(step, currentFlow.steps.length - 1));
+  updateStepCounter();
+  updateScrubber();
+  updateStepDetail();
+  animateToStep(currentStep);
+}
+
+function stepForward() {
+  if (!currentFlow) return;
+  if (currentStep < currentFlow.steps.length - 1) {
+    goToStep(currentStep + 1);
+  }
+}
+
+function togglePlay() {
+  if (isPlaying) {
+    stopPlay();
+  } else {
+    startPlay();
+  }
+}
+
+function startPlay() {
+  if (!currentFlow) return;
+  if (currentStep >= currentFlow.steps.length - 1) {
+    currentStep = -1;
+    goToStep(0);
+  }
+  isPlaying = true;
+  btnPlay.classList.add('playing');
+  playIcon.innerHTML = '<rect x="2" y="1" width="4" height="12" rx="1" fill="currentColor"/><rect x="8" y="1" width="4" height="12" rx="1" fill="currentColor"/>';
+  scheduleNext();
+}
+
+function stopPlay() {
+  isPlaying = false;
+  btnPlay.classList.remove('playing');
+  playIcon.innerHTML = '<path d="M3,1 L12,7 L3,13 Z" fill="currentColor"/>';
+  if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+}
+
+function scheduleNext() {
+  if (!isPlaying || !currentFlow) return;
+  const delay = 1500 / speed;
+  playTimer = setTimeout(() => {
+    if (currentStep < currentFlow.steps.length - 1) {
+      goToStep(currentStep + 1);
+      scheduleNext();
+    } else {
+      stopPlay();
+    }
+  }, delay);
+}
+
+function resetAnimation() {
+  stopPlay();
+  if (currentFlow) goToStep(0);
+}
+
+// ============ STEP DETAIL PANEL ============
+function updateStepDetail() {
+  if (!currentFlow || currentStep < 0) {
+    stepDetail.innerHTML = '<div style="color:var(--text-dim);font-size:13px;">No step selected</div>';
+    return;
+  }
+  const s = currentFlow.steps[currentStep];
+  const color = COLORS[s.pillar] || '#888';
+  const badgesHtml = s.badges.map(b => `<span class="step-badge badge-${b}">${b}</span>`).join('');
+  stepDetail.innerHTML = `
+    <div class="agent-name" style="color:${color}">${s.agent}</div>
+    <div class="agent-pillar" style="color:${color}">${s.pillar}</div>
+    ${badgesHtml ? '<div>' + badgesHtml + '</div>' : ''}
+    <div class="agent-action">${s.action}</div>
+    <div class="agent-output">Output: ${s.output}</div>
+  `;
+  stepDetail.className = 'step-detail fade-in';
+}
+
+// ============ RENDERING ============
+function getVizSize() {
+  const rect = mainArea.getBoundingClientRect();
+  return { w: rect.width, h: rect.height };
+}
+
+function renderFlow(flow) {
+  const { w, h } = getVizSize();
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+  switch (flow.id) {
+    case 'experiment': renderExperiment(w, h); break;
+    case 'cross-pillar': renderCrossPillar(w, h); break;
+    case 'gauge': renderGauge(w, h); break;
+    case 'feedback': renderFeedback(w, h); break;
+    case 'tiers': renderTiers(w, h); break;
+    case 'cascade': renderCascade(w, h); break;
+  }
+}
+
+// Helper: create SVG element
+function svgEl(tag, attrs = {}) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+// Helper: clear SVG (keep defs)
+function clearSvg() {
+  const defs = svg.querySelector('defs');
+  svg.innerHTML = '';
+  svg.appendChild(defs);
+}
+
+// Helper: create node circle
+function createNode(cx, cy, color, label, sublabel, nodeId, isSpecial = '') {
+  const g = svgEl('g', { 'data-node': nodeId, class: 'node-group' });
+
+  // Outer glow
+  const glow = svgEl('circle', { cx, cy, r: 30, fill: color, opacity: '0', class: 'node-outer-glow', 'data-node-glow': nodeId });
+  g.appendChild(glow);
+
+  // Main circle
+  const r = isSpecial === 'diamond' ? 0 : 22;
+  if (isSpecial === 'diamond') {
+    const diamond = svgEl('polygon', {
+      points: `${cx},${cy-22} ${cx+22},${cy} ${cx},${cy+22} ${cx-22},${cy}`,
+      fill: 'rgba(0,0,0,0.6)',
+      stroke: color,
+      'stroke-width': 2,
+      class: 'node-shape',
+      'data-node-shape': nodeId
+    });
+    g.appendChild(diamond);
+  } else {
+    const circle = svgEl('circle', {
+      cx, cy, r: 22,
+      fill: 'rgba(0,0,0,0.6)',
+      stroke: color,
+      'stroke-width': 2,
+      class: 'node-shape',
+      'data-node-shape': nodeId
+    });
+    g.appendChild(circle);
+  }
+
+  // Label
+  const text = svgEl('text', {
+    x: cx, y: cy + 36,
+    'text-anchor': 'middle',
+    fill: '#ccc',
+    'font-size': '11',
+    'font-weight': '500'
+  });
+  text.textContent = label;
+  g.appendChild(text);
+
+  if (sublabel) {
+    const sub = svgEl('text', {
+      x: cx, y: cy + 50,
+      'text-anchor': 'middle',
+      fill: '#666',
+      'font-size': '9'
+    });
+    sub.textContent = sublabel;
+    g.appendChild(sub);
+  }
+
+  // Step number inside
+  const num = svgEl('text', {
+    x: cx, y: cy + 5,
+    'text-anchor': 'middle',
+    fill: color,
+    'font-size': '12',
+    'font-weight': '700'
+  });
+  num.textContent = parseInt(nodeId) + 1 || '';
+  g.appendChild(num);
+
+  return g;
+}
+
+// Helper: create edge line
+function createEdge(x1, y1, x2, y2, edgeId, label = '', dashed = false) {
+  const g = svgEl('g', { 'data-edge': edgeId });
+  const path = svgEl('line', {
+    x1, y1, x2, y2,
+    stroke: 'rgba(255,255,255,0.08)',
+    'stroke-width': 2,
+    'marker-end': 'url(#arrow)',
+    class: 'edge-line',
+    'data-edge-line': edgeId
+  });
+  if (dashed) path.setAttribute('stroke-dasharray', '6,4');
+  g.appendChild(path);
+
+  if (label) {
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    const t = svgEl('text', {
+      x: mx, y: my - 8,
+      'text-anchor': 'middle',
+      fill: 'rgba(255,255,255,0.25)',
+      'font-size': '9',
+      class: 'edge-label',
+      'data-edge-label': edgeId
+    });
+    t.textContent = label;
+    g.appendChild(t);
+  }
+  return g;
+}
+
+// Helper: create orb
+function createOrb(id, color) {
+  const g = svgEl('g', { class: 'orb', id: `orb-${id}`, opacity: '0' });
+  const c = svgEl('circle', { cx: 0, cy: 0, r: 8, fill: color, filter: 'url(#glow-strong)' });
+  const inner = svgEl('circle', { cx: 0, cy: 0, r: 3, fill: '#fff', opacity: '0.9' });
+  g.appendChild(c);
+  g.appendChild(inner);
+  return g;
+}
+
+// ============ FLOW 1: EXPERIMENT ============
+function renderExperiment(w, h) {
+  clearSvg();
+  const steps = currentFlow.steps;
+  const cols = 4, rows = 3;
+  const padX = 80, padY = 70;
+  const spacingX = (w - padX * 2) / (cols - 1);
+  const spacingY = (h - padY * 2 - 60) / (rows - 1);
+
+  const positions = [];
+  for (let i = 0; i < steps.length; i++) {
+    const row = Math.floor(i / cols);
+    const col = row % 2 === 0 ? i % cols : (cols - 1) - (i % cols); // snake
+    positions.push({
+      x: padX + col * spacingX,
+      y: padY + row * spacingY + 20
+    });
+  }
+
+  // Edges
+  for (let i = 0; i < steps.length - 1; i++) {
+    const p1 = positions[i], p2 = positions[i + 1];
+    const dx = p2.x - p1.x, dy = p2.y - p1.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const ox = (dx/dist) * 26, oy = (dy/dist) * 26;
+    const special = steps[i+1].badges;
+    const dashed = special.includes('conditional') || special.includes('optional');
+    const lbl = steps[i].output.split(' ').slice(0, 2).join(' ');
+    svg.appendChild(createEdge(p1.x + ox, p1.y + oy, p2.x - ox, p2.y - oy, String(i), lbl, dashed));
+  }
+
+  // Parallel edge from step 4 to step 5
+  if (positions[4] && positions[5]) {
+    const p = positions[4], q = positions[5];
+    // Already connected in sequence, but add a special parallel indicator
+  }
+
+  // Nodes
+  steps.forEach((s, i) => {
+    const color = COLORS[s.pillar];
+    const isSpecial = s.badges.includes('conditional') || s.badges.includes('optional') ? 'diamond' : '';
+    svg.appendChild(createNode(positions[i].x, positions[i].y, color, s.agent, s.pillar, String(i), isSpecial));
+  });
+
+  // Orb
+  const orb = createOrb('main', COLORS.P3);
+  svg.appendChild(orb);
+  svg._positions = positions;
+}
+
+// ============ FLOW 2: CROSS-PILLAR ============
+function renderCrossPillar(w, h) {
+  clearSvg();
+  const steps = currentFlow.steps;
+  const pillarColors = [COLORS.P1, COLORS.P2, COLORS.P3, COLORS.P4, COLORS.P5];
+  const pillarLabels = ['P1 Theory', 'P2 Experiment', 'P3 Compute', 'P4 Application', 'P5 Services'];
+  const padX = 60;
+  const blockW = (w - padX * 2 - 40 * 4) / 5;
+  const blockH = h * 0.45;
+  const topY = (h - blockH) / 2 - 20;
+
+  const positions = [];
+
+  steps.forEach((s, i) => {
+    const x = padX + i * (blockW + 40);
+    const cx = x + blockW / 2;
+    const cy = topY + blockH / 2;
+
+    // Pillar block
+    const rect = svgEl('rect', {
+      x, y: topY, width: blockW, height: blockH, rx: 12,
+      fill: 'rgba(0,0,0,0.3)',
+      stroke: pillarColors[i],
+      'stroke-width': 1.5,
+      opacity: '0.5',
+      'data-pillar-block': String(i)
+    });
+    svg.appendChild(rect);
+
+    // Pillar label
+    const label = svgEl('text', {
+      x: cx, y: topY + 24,
+      'text-anchor': 'middle',
+      fill: pillarColors[i],
+      'font-size': '11',
+      'font-weight': '600',
+      'letter-spacing': '1'
+    });
+    label.textContent = pillarLabels[i];
+    svg.appendChild(label);
+
+    // Agent node inside
+    positions.push({ x: cx, y: cy });
+    svg.appendChild(createNode(cx, cy, pillarColors[i], s.agent, '', String(i)));
+  });
+
+  // Handoff arrows between pillars
+  for (let i = 0; i < steps.length - 1; i++) {
+    const p1 = positions[i], p2 = positions[i + 1];
+    svg.appendChild(createEdge(p1.x + 26, p1.y, p2.x - 26, p2.y, String(i), 'handoff'));
+  }
+
+  // Orb
+  const orb = createOrb('main', '#fff');
+  svg.appendChild(orb);
+  svg._positions = positions;
+}
+
+// ============ FLOW 3: GAUGE ============
+function renderGauge(w, h) {
+  clearSvg();
+  const cx = w / 2, cy = h / 2 - 20;
+  const ringR = Math.min(w, h) * 0.3;
+
+  // Ring
+  const ring = svgEl('circle', {
+    cx, cy, r: ringR,
+    fill: 'none',
+    stroke: 'rgba(187,68,255,0.1)',
+    'stroke-width': 1,
+    'stroke-dasharray': '4,4'
+  });
+  svg.appendChild(ring);
+
+  // Center moderator
+  const positions = [
+    { x: cx - w * 0.35, y: cy }, // agent-zero left
+    { x: cx, y: cy },            // wryko center (step 1)
+  ];
+
+  // Specialist ring (11 specialists for step 2)
+  const specialists = [
+    'sheaf', 'aql', 'comp', 'wtm', 'sing',
+    'decoder', 'bench', 'scale', 'security', 'devil', 'epistemic'
+  ];
+  const specPositions = [];
+  specialists.forEach((name, i) => {
+    const angle = (i / specialists.length) * Math.PI * 2 - Math.PI / 2;
+    specPositions.push({
+      x: cx + Math.cos(angle) * ringR,
+      y: cy + Math.sin(angle) * ringR
+    });
+  });
+
+  // Positions for steps: 0=agent-zero(left), 1=wryko(center), 2=specialists(ring), 3=devil(highlight), 4=wryko(center), 5=arbiter(right), 6=agent-zero(right)
+  const leftX = cx - w * 0.38;
+  const rightX = cx + w * 0.38;
+  positions.length = 0;
+  positions.push({ x: leftX, y: cy });     // 0: agent-zero
+  positions.push({ x: cx, y: cy });         // 1: wryko
+  positions.push({ x: cx, y: cy });         // 2: specialists (center for orb)
+  positions.push({ x: specPositions[9].x, y: specPositions[9].y }); // 3: devil's advocate
+  positions.push({ x: cx, y: cy });         // 4: wryko synthesis
+  positions.push({ x: specPositions[10].x, y: specPositions[10].y }); // 5: arbiter
+  positions.push({ x: rightX, y: cy });     // 6: agent-zero
+
+  // Draw specialist nodes
+  specialists.forEach((name, i) => {
+    const sp = specPositions[i];
+    const g = svgEl('g', { 'data-spec': String(i) });
+    const c = svgEl('circle', {
+      cx: sp.x, cy: sp.y, r: 16,
+      fill: 'rgba(0,0,0,0.5)',
+      stroke: COLORS.GAUGE,
+      'stroke-width': 1.5,
+      opacity: '0.4',
+      class: 'spec-node'
+    });
+    g.appendChild(c);
+    const t = svgEl('text', {
+      x: sp.x, y: sp.y + 28,
+      'text-anchor': 'middle',
+      fill: '#666',
+      'font-size': '9'
+    });
+    t.textContent = name;
+    g.appendChild(t);
+    svg.appendChild(g);
+  });
+
+  // Beams from center to each specialist (hidden initially)
+  specialists.forEach((_, i) => {
+    const sp = specPositions[i];
+    const beam = svgEl('line', {
+      x1: cx, y1: cy, x2: sp.x, y2: sp.y,
+      stroke: COLORS.GAUGE,
+      'stroke-width': 1.5,
+      opacity: '0',
+      class: 'gauge-beam',
+      'data-beam': String(i)
+    });
+    svg.appendChild(beam);
+  });
+
+  // Main nodes
+  svg.appendChild(createNode(leftX, cy, COLORS.P0, 'agent-zero', 'P0', '0'));
+  svg.appendChild(createNode(cx, cy, COLORS.GAUGE, 'wryko', 'GAUGE', '1'));
+  svg.appendChild(createNode(rightX, cy, COLORS.P0, 'agent-zero', 'P0', '6'));
+
+  // Edges: agent-zero -> wryko, wryko -> agent-zero
+  svg.appendChild(createEdge(leftX + 26, cy, cx - 26, cy, 'in', 'question'));
+  svg.appendChild(createEdge(cx + 26, cy, rightX - 26, cy, 'out', 'ruling'));
+
+  const orb = createOrb('main', COLORS.GAUGE);
+  svg.appendChild(orb);
+  svg._positions = positions;
+  svg._specPositions = specPositions;
+}
+
+// ============ FLOW 4: FEEDBACK ============
+function renderFeedback(w, h) {
+  clearSvg();
+  const cx = w / 2 - 40, cy = h / 2 - 20;
+  const r = Math.min(w, h) * 0.22;
+  const steps = currentFlow.steps;
+
+  // 4 nodes in circle + exit node
+  const loopPositions = [];
+  for (let i = 0; i < 4; i++) {
+    const angle = (i / 4) * Math.PI * 2 - Math.PI / 2;
+    loopPositions.push({
+      x: cx + Math.cos(angle) * r,
+      y: cy + Math.sin(angle) * r
+    });
+  }
+  // Exit node
+  const exitPos = { x: cx + r + 140, y: cy };
+
+  const positions = [...loopPositions, exitPos];
+
+  // Certainty meter background
+  const meterX = cx + r + 80, meterY = cy - 80;
+  const meterBg = svgEl('rect', {
+    x: meterX, y: meterY, width: 16, height: 160, rx: 8,
+    fill: 'rgba(255,255,255,0.05)',
+    stroke: 'rgba(255,255,255,0.1)',
+    'stroke-width': 1
+  });
+  svg.appendChild(meterBg);
+  const meterFill = svgEl('rect', {
+    x: meterX + 2, y: meterY + 158, width: 12, height: 0, rx: 6,
+    fill: COLORS.P1,
+    id: 'certainty-fill'
+  });
+  svg.appendChild(meterFill);
+  const meterLabel = svgEl('text', {
+    x: meterX + 8, y: meterY - 8,
+    'text-anchor': 'middle',
+    fill: '#666',
+    'font-size': '9'
+  });
+  meterLabel.textContent = 'Certainty';
+  svg.appendChild(meterLabel);
+
+  // Loop arrow arc
+  const loopArc = svgEl('circle', {
+    cx, cy, r,
+    fill: 'none',
+    stroke: 'rgba(255,68,68,0.1)',
+    'stroke-width': 2,
+    'stroke-dasharray': '8,4'
+  });
+  svg.appendChild(loopArc);
+
+  // Edges between loop nodes
+  for (let i = 0; i < 4; i++) {
+    const p1 = loopPositions[i], p2 = loopPositions[(i + 1) % 4];
+    const dx = p2.x - p1.x, dy = p2.y - p1.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const ox = (dx/dist) * 26, oy = (dy/dist) * 26;
+    svg.appendChild(createEdge(p1.x + ox, p1.y + oy, p2.x - ox, p2.y - oy, String(i)));
+  }
+
+  // Exit edge from node 3 to exit
+  svg.appendChild(createEdge(loopPositions[3].x + 26, loopPositions[3].y, exitPos.x - 26, exitPos.y, 'exit', 'Converged!', true));
+
+  // Nodes
+  steps.forEach((s, i) => {
+    const color = i < 4 ? COLORS.P1 : COLORS.P4;
+    svg.appendChild(createNode(positions[i].x, positions[i].y, color, s.agent, '', String(i)));
+  });
+
+  const orb = createOrb('main', COLORS.P1);
+  svg.appendChild(orb);
+  svg._positions = positions;
+  svg._loopPositions = loopPositions;
+}
+
+// ============ FLOW 5: TIERS ============
+function renderTiers(w, h) {
+  clearSvg();
+  const cx = w / 2, cy = h / 2 - 10;
+  const r1 = Math.min(w, h) * 0.38;
+  const r2 = r1 * 0.65;
+  const r3 = r1 * 0.35;
+
+  // Concentric rings
+  [{ r: r1, color: COLORS.P0, label: 'Tier 1 — Global' },
+   { r: r2, color: COLORS.P2, label: 'Tier 2 — Routine' },
+   { r: r3, color: COLORS.P3, label: 'Tier 3 — Sub-routine' }
+  ].forEach(({ r, color, label }) => {
+    const ring = svgEl('circle', {
+      cx, cy, r,
+      fill: 'none',
+      stroke: color,
+      'stroke-width': 1,
+      opacity: '0.2',
+      'stroke-dasharray': '6,4'
+    });
+    svg.appendChild(ring);
+    // Fill
+    const fill = svgEl('circle', {
+      cx, cy, r,
+      fill: color,
+      opacity: '0.02'
+    });
+    svg.appendChild(fill);
+    // Label
+    const t = svgEl('text', {
+      x: cx, y: cy - r + 16,
+      'text-anchor': 'middle',
+      fill: color,
+      'font-size': '10',
+      'font-weight': '600',
+      opacity: '0.6'
+    });
+    t.textContent = label;
+    svg.appendChild(t);
+  });
+
+  // Step positions
+  const positions = [
+    { x: cx - r1 + 20, y: cy - r1 + 40 },   // 0: User (outer)
+    { x: cx, y: cy - r1 + 50 },               // 1: agent-zero (outer ring)
+    { x: cx, y: cy - r2 + 30 },               // 2: pillar-leads (middle ring)
+    { x: cx, y: cy },                          // 3: workers (inner ring)
+    { x: cx + r3 + 30, y: cy + 20 },          // 4: escalation from T3
+    { x: cx + r2 + 30, y: cy - r2 + 60 },     // 5: escalation from T2
+  ];
+
+  // Edges inward
+  for (let i = 0; i < 3; i++) {
+    const p1 = positions[i], p2 = positions[i + 1];
+    const dx = p2.x - p1.x, dy = p2.y - p1.y;
+    const dist = Math.sqrt(dx*dx + dy*dy) || 1;
+    const ox = (dx/dist) * 26, oy = (dy/dist) * 26;
+    svg.appendChild(createEdge(p1.x + ox, p1.y + oy, p2.x - ox, p2.y - oy, String(i), i === 0 ? '/convene' : 'commands'));
+  }
+
+  // Escalation edges (outward, dashed, red-ish)
+  const e1 = createEdge(positions[3].x + 20, positions[3].y + 10, positions[4].x - 10, positions[4].y - 10, '3', 'escalation', true);
+  svg.appendChild(e1);
+  const e2 = createEdge(positions[4].x + 10, positions[4].y - 15, positions[5].x - 10, positions[5].y + 10, '4', 'escalation', true);
+  svg.appendChild(e2);
+
+  // Nodes
+  const nodeData = [
+    { color: COLORS.P0, label: 'User' },
+    { color: COLORS.P0, label: 'agent-zero' },
+    { color: COLORS.P2, label: 'pillar-leads' },
+    { color: COLORS.P3, label: 'workers' },
+    { color: COLORS.P3, label: 'ESCALATE' },
+    { color: COLORS.P0, label: 'ESCALATE' },
+  ];
+  nodeData.forEach((nd, i) => {
+    const isEsc = i >= 4;
+    svg.appendChild(createNode(positions[i].x, positions[i].y, nd.color, nd.label, '', String(i), isEsc ? 'diamond' : ''));
+  });
+
+  const orb = createOrb('main', COLORS.P0);
+  svg.appendChild(orb);
+  svg._positions = positions;
+}
+
+// ============ FLOW 6: CASCADE ============
+function renderCascade(w, h) {
+  clearSvg();
+  const steps = currentFlow.steps;
+  const padX = 60, padY = 60;
+  const spacingX = (w - padX * 2) / (steps.length - 1);
+
+  const positions = steps.map((s, i) => {
+    // Slight wave
+    const wave = Math.sin(i * 0.8) * 30;
+    return {
+      x: padX + i * spacingX,
+      y: h / 2 + wave - 20
+    };
+  });
+
+  // Edges
+  for (let i = 0; i < steps.length - 1; i++) {
+    const p1 = positions[i], p2 = positions[i + 1];
+    const dx = p2.x - p1.x, dy = p2.y - p1.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const ox = (dx/dist) * 26, oy = (dy/dist) * 26;
+    svg.appendChild(createEdge(p1.x + ox, p1.y + oy, p2.x - ox, p2.y - oy, String(i)));
+  }
+
+  // Ripple containers (hidden)
+  positions.forEach((p, i) => {
+    const ripple = svgEl('circle', {
+      cx: p.x, cy: p.y, r: 0,
+      fill: 'none',
+      stroke: COLORS[steps[i].pillar],
+      'stroke-width': 2,
+      opacity: '0',
+      class: 'cascade-ripple',
+      'data-ripple': String(i)
+    });
+    svg.appendChild(ripple);
+  });
+
+  // Nodes
+  steps.forEach((s, i) => {
+    svg.appendChild(createNode(positions[i].x, positions[i].y, COLORS[s.pillar], s.agent, s.pillar, String(i)));
+  });
+
+  const orb = createOrb('main', COLORS.P4);
+  svg.appendChild(orb);
+  svg._positions = positions;
+}
+
+// ============ ANIMATION ============
+function animateToStep(step) {
+  if (!currentFlow) return;
+  const positions = svg._positions;
+  if (!positions) return;
+
+  const flow = currentFlow;
+
+  // Reset all nodes to dim
+  svg.querySelectorAll('.node-shape, [data-node-shape]').forEach(el => {
+    el.setAttribute('opacity', '0.4');
+    el.setAttribute('stroke-width', '1.5');
+  });
+  svg.querySelectorAll('.node-outer-glow, [data-node-glow]').forEach(el => {
+    el.setAttribute('opacity', '0');
+  });
+  svg.querySelectorAll('.edge-line, [data-edge-line]').forEach(el => {
+    el.setAttribute('stroke', 'rgba(255,255,255,0.06)');
+    el.setAttribute('stroke-width', '1.5');
+  });
+  svg.querySelectorAll('.edge-label, [data-edge-label]').forEach(el => {
+    el.setAttribute('fill', 'rgba(255,255,255,0.15)');
+  });
+
+  // Light up passed nodes and edges
+  for (let i = 0; i <= step; i++) {
+    const shapes = svg.querySelectorAll(`[data-node-shape="${i}"]`);
+    shapes.forEach(el => {
+      el.setAttribute('opacity', i === step ? '1' : '0.7');
+      el.setAttribute('stroke-width', i === step ? '2.5' : '2');
+    });
+    const glows = svg.querySelectorAll(`[data-node-glow="${i}"]`);
+    glows.forEach(el => {
+      if (i === step) {
+        el.setAttribute('opacity', '0.15');
+        // Pulse the active glow
+        if (!el._pulseAnim) {
+          el._pulseAnim = el.animate([
+            { opacity: 0.1, r: 28 },
+            { opacity: 0.25, r: 36 },
+            { opacity: 0.1, r: 28 }
+          ], { duration: 1500, iterations: Infinity, easing: 'ease-in-out' });
+        } else {
+          el._pulseAnim.play();
+        }
+      } else {
+        el.setAttribute('opacity', '0');
+        if (el._pulseAnim) el._pulseAnim.pause();
+      }
+    });
+    if (i > 0) {
+      const edges = svg.querySelectorAll(`[data-edge-line="${i-1}"]`);
+      edges.forEach(el => {
+        el.setAttribute('stroke', 'rgba(255,255,255,0.2)');
+        el.setAttribute('stroke-width', '2');
+      });
+      const labels = svg.querySelectorAll(`[data-edge-label="${i-1}"]`);
+      labels.forEach(el => {
+        el.setAttribute('fill', 'rgba(255,255,255,0.4)');
+      });
+    }
+  }
+
+  // Move orb with trail
+  const orb = svg.querySelector('#orb-main');
+  if (orb && positions[step]) {
+    const p = positions[step];
+    orb.setAttribute('opacity', '1');
+
+    if (animFrame) cancelAnimationFrame(animFrame);
+
+    const hasStart = orb._targetX !== undefined;
+    const startX = hasStart ? orb._targetX : p.x;
+    const startY = hasStart ? orb._targetY : p.y;
+    const endX = p.x, endY = p.y;
+
+    if (!hasStart || (startX === endX && startY === endY)) {
+      orb.setAttribute('transform', `translate(${p.x}, ${p.y})`);
+    } else {
+      const duration = 500 / speed;
+      const startTime = performance.now();
+      const trailCount = 5;
+      // Remove old trails
+      svg.querySelectorAll('.orb-trail').forEach(t => t.remove());
+      // Create trail dots
+      const trails = [];
+      for (let t = 0; t < trailCount; t++) {
+        const trail = svgEl('circle', {
+          r: 4 - t * 0.6, fill: orb.querySelector('circle').getAttribute('fill'),
+          opacity: String(0.3 - t * 0.05), class: 'orb-trail', filter: 'url(#glow-soft)'
+        });
+        svg.insertBefore(trail, orb);
+        trails.push({ el: trail, delay: t * 0.08 });
+      }
+
+      function animOrb(now) {
+        const t = Math.min(1, (now - startTime) / duration);
+        const ease = t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
+        const x = startX + (endX - startX) * ease;
+        const y = startY + (endY - startY) * ease;
+        orb.setAttribute('transform', `translate(${x}, ${y})`);
+        // Trail follows with delay
+        trails.forEach(({ el, delay }) => {
+          const tt = Math.max(0, Math.min(1, (t - delay) / (1 - delay)));
+          const te = tt < 0.5 ? 4*tt*tt*tt : 1 - Math.pow(-2*tt+2, 3)/2;
+          const tx = startX + (endX - startX) * te;
+          const ty = startY + (endY - startY) * te;
+          el.setAttribute('cx', tx);
+          el.setAttribute('cy', ty);
+        });
+        if (t < 1) {
+          animFrame = requestAnimationFrame(animOrb);
+        } else {
+          // Fade out trails
+          trails.forEach(({ el }) => {
+            el.setAttribute('opacity', '0');
+            setTimeout(() => el.remove(), 300);
+          });
+        }
+      }
+      animFrame = requestAnimationFrame(animOrb);
+    }
+    orb._targetX = p.x;
+    orb._targetY = p.y;
+  }
+
+  // Flow-specific animations
+  if (flow.id === 'gauge') animateGaugeStep(step);
+  if (flow.id === 'feedback') animateFeedbackStep(step);
+  if (flow.id === 'cascade') animateCascadeStep(step);
+  if (flow.id === 'cross-pillar') animateCrossPillarStep(step);
+}
+
+function animateGaugeStep(step) {
+  // Beams
+  const beams = svg.querySelectorAll('.gauge-beam');
+  const specs = svg.querySelectorAll('.spec-node');
+
+  if (step >= 2) {
+    // Fan out beams
+    beams.forEach((b, i) => {
+      b.setAttribute('opacity', '0.4');
+      b.style.transition = `opacity 0.3s ${i * 0.05}s`;
+    });
+    specs.forEach(s => {
+      s.setAttribute('opacity', '1');
+      s.setAttribute('stroke-width', '2');
+    });
+  } else {
+    beams.forEach(b => b.setAttribute('opacity', '0'));
+    specs.forEach(s => { s.setAttribute('opacity', '0.4'); s.setAttribute('stroke-width', '1.5'); });
+  }
+
+  // Devil's advocate highlight
+  if (step === 3) {
+    const devilSpec = specs[9]; // devil's advocate
+    if (devilSpec) {
+      devilSpec.setAttribute('stroke', COLORS.P1);
+      devilSpec.setAttribute('stroke-width', '3');
+      devilSpec.setAttribute('opacity', '1');
+    }
+  }
+
+  // Convergence (step 4+): beams pulse back
+  if (step >= 4) {
+    beams.forEach(b => b.setAttribute('opacity', '0.2'));
+  }
+  if (step >= 5) {
+    beams.forEach(b => b.setAttribute('opacity', '0.1'));
+    // Highlight arbiter
+    const arbiterSpec = specs[10];
+    if (arbiterSpec) {
+      arbiterSpec.setAttribute('stroke', '#fff');
+      arbiterSpec.setAttribute('stroke-width', '3');
+    }
+  }
+}
+
+function animateFeedbackStep(step) {
+  const fill = document.getElementById('certainty-fill');
+  if (!fill) return;
+
+  // Simulate 3 loop cycles: steps 0-3 are one cycle, step 4 is exit
+  // Certainty increases with each step
+  const certainty = Math.min(156, (step + 1) * 39);
+  fill.setAttribute('height', certainty);
+  fill.setAttribute('y', (cy => {
+    const meterY = svg._positions ? 0 : 0; // approximate
+    return 158 - certainty;
+  })());
+
+  // Actually compute the meter position properly
+  const cx = svg._positions[0].x;
+  const meterBg = svg.querySelector('rect[rx="8"]');
+  if (meterBg) {
+    const meterY = parseFloat(meterBg.getAttribute('y'));
+    fill.setAttribute('y', meterY + 158 - certainty);
+  }
+
+  // On exit step, change fill color to green
+  if (step === 4) {
+    fill.setAttribute('fill', COLORS.P4);
+  } else {
+    fill.setAttribute('fill', COLORS.P1);
+  }
+}
+
+function animateCascadeStep(step) {
+  // Trigger ripple at current step position
+  const positions = svg._positions;
+  if (!positions) return;
+
+  // Reset all ripples
+  svg.querySelectorAll('.cascade-ripple').forEach(r => {
+    r.setAttribute('opacity', '0');
+    r.setAttribute('r', '0');
+  });
+
+  // Animate ripple for current and past steps
+  for (let i = 0; i <= step; i++) {
+    const ripple = svg.querySelector(`[data-ripple="${i}"]`);
+    if (ripple) {
+      const delay = (step - i) * 100;
+      const maxR = 40 - (step - i) * 5;
+      if (maxR > 0) {
+        ripple.setAttribute('opacity', String(0.3 - (step - i) * 0.05));
+        ripple.setAttribute('r', String(Math.max(0, maxR)));
+      }
+    }
+  }
+
+  // Current step gets big ripple animation
+  const currentRipple = svg.querySelector(`[data-ripple="${step}"]`);
+  if (currentRipple) {
+    let startTime = performance.now();
+    const duration = 800 / speed;
+    function animRipple(now) {
+      const t = Math.min(1, (now - startTime) / duration);
+      const r = t * 50;
+      const opacity = 0.5 * (1 - t);
+      currentRipple.setAttribute('r', String(r));
+      currentRipple.setAttribute('opacity', String(opacity));
+      if (t < 1) requestAnimationFrame(animRipple);
+    }
+    requestAnimationFrame(animRipple);
+  }
+}
+
+function animateCrossPillarStep(step) {
+  // Highlight pillar blocks
+  svg.querySelectorAll('[data-pillar-block]').forEach(el => {
+    const idx = parseInt(el.getAttribute('data-pillar-block'));
+    if (idx === step) {
+      el.setAttribute('opacity', '0.9');
+      el.setAttribute('stroke-width', '2.5');
+    } else if (idx < step) {
+      el.setAttribute('opacity', '0.6');
+      el.setAttribute('stroke-width', '1.5');
+    } else {
+      el.setAttribute('opacity', '0.3');
+      el.setAttribute('stroke-width', '1');
+    }
+  });
+}
+
+// ============ RESIZE ============
+let resizeTimeout;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimeout);
+  resizeTimeout = setTimeout(() => {
+    if (currentFlow) {
+      renderFlow(currentFlow);
+      if (currentStep >= 0) animateToStep(currentStep);
+    }
+  }, 200);
+});
+
+// ============ BACKGROUND PARTICLES ============
+function initParticles() {
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0.4;';
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  const NUM = 50;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  for (let i = 0; i < NUM; i++) {
+    particles.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      r: Math.random() * 1.5 + 0.5,
+      o: Math.random() * 0.3 + 0.1
+    });
+  }
+
+  function drawParticles() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x = canvas.width;
+      if (p.x > canvas.width) p.x = 0;
+      if (p.y < 0) p.y = canvas.height;
+      if (p.y > canvas.height) p.y = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(100,180,255,${p.o})`;
+      ctx.fill();
+    });
+    // Connect nearby particles
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const d = Math.sqrt(dx*dx + dy*dy);
+        if (d < 120) {
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.strokeStyle = `rgba(100,180,255,${0.04 * (1 - d/120)})`;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(drawParticles);
+  }
+  drawParticles();
+}
+
+// ============ BOOT ============
+initParticles();
+init();
+</script>
+</body>
+</html>

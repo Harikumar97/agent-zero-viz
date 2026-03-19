@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Zero — Architecture &amp; Orchestration</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/black.css">
+<style>
+/* ======== BASE THEME ======== */
+:root {
+  --clr-bg: #0a0a1a;
+  --clr-governance: #FFD700;
+  --clr-math: #FF4444;
+  --clr-experimental: #4488FF;
+  --clr-compute: #00CED1;
+  --clr-application: #44BB44;
+  --clr-services: #BBBB22;
+  --clr-gauge: #BB44FF;
+  --clr-domains: #FF8800;
+  --glass-bg: rgba(255,255,255,0.04);
+  --glass-border: rgba(255,255,255,0.08);
+}
+
+.reveal-viewport { background: var(--clr-bg); }
+.reveal { font-family: 'Segoe UI', 'SF Pro Display', -apple-system, sans-serif; color: #e0e0e8; }
+.reveal h1, .reveal h2, .reveal h3 { font-weight: 700; letter-spacing: -0.02em; text-transform: none; }
+.reveal h1 { font-size: 2.6em; }
+.reveal h2 { font-size: 1.8em; }
+.reveal h3 { font-size: 1.3em; }
+.reveal p, .reveal li { font-size: 0.72em; line-height: 1.5; }
+.reveal ul { list-style: none; padding-left: 0; }
+.reveal ul li::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; vertical-align: middle; }
+.reveal section { text-align: left; }
+
+/* ======== GLASSMORPHISM CARDS ======== */
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 24px 28px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  transition: transform 0.4s ease, box-shadow 0.4s ease;
+}
+.glass:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+.glass-sm { padding: 14px 18px; border-radius: 12px; }
+
+/* ======== NEON GLOWS ======== */
+.neon-gold   { color: var(--clr-governance); text-shadow: 0 0 20px rgba(255,215,0,0.5); }
+.neon-red    { color: var(--clr-math); text-shadow: 0 0 20px rgba(255,68,68,0.5); }
+.neon-blue   { color: var(--clr-experimental); text-shadow: 0 0 20px rgba(68,136,255,0.5); }
+.neon-cyan   { color: var(--clr-compute); text-shadow: 0 0 20px rgba(0,206,209,0.5); }
+.neon-green  { color: var(--clr-application); text-shadow: 0 0 20px rgba(68,187,68,0.5); }
+.neon-yellow { color: var(--clr-services); text-shadow: 0 0 20px rgba(187,187,34,0.5); }
+.neon-purple { color: var(--clr-gauge); text-shadow: 0 0 20px rgba(187,68,255,0.5); }
+.neon-orange { color: var(--clr-domains); text-shadow: 0 0 20px rgba(255,136,0,0.5); }
+
+.glow-gold   { box-shadow: 0 0 30px rgba(255,215,0,0.25), inset 0 0 30px rgba(255,215,0,0.05); border-color: rgba(255,215,0,0.3); }
+.glow-red    { box-shadow: 0 0 30px rgba(255,68,68,0.25), inset 0 0 30px rgba(255,68,68,0.05); border-color: rgba(255,68,68,0.3); }
+.glow-blue   { box-shadow: 0 0 30px rgba(68,136,255,0.25), inset 0 0 30px rgba(68,136,255,0.05); border-color: rgba(68,136,255,0.3); }
+.glow-cyan   { box-shadow: 0 0 30px rgba(0,206,209,0.25), inset 0 0 30px rgba(0,206,209,0.05); border-color: rgba(0,206,209,0.3); }
+.glow-green  { box-shadow: 0 0 30px rgba(68,187,68,0.25), inset 0 0 30px rgba(68,187,68,0.05); border-color: rgba(68,187,68,0.3); }
+.glow-yellow { box-shadow: 0 0 30px rgba(187,187,34,0.25), inset 0 0 30px rgba(187,187,34,0.05); border-color: rgba(187,187,34,0.3); }
+.glow-purple { box-shadow: 0 0 30px rgba(187,68,255,0.25), inset 0 0 30px rgba(187,68,255,0.05); border-color: rgba(187,68,255,0.3); }
+.glow-orange { box-shadow: 0 0 30px rgba(255,136,0,0.25), inset 0 0 30px rgba(255,136,0,0.05); border-color: rgba(255,136,0,0.3); }
+
+/* ======== LAYOUT HELPERS ======== */
+.flex-row { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.flex-center { display: flex; justify-content: center; align-items: center; }
+.flex-col { display: flex; flex-direction: column; gap: 16px; }
+.flex-1 { flex: 1; min-width: 200px; }
+.text-center { text-align: center; }
+.mt-1 { margin-top: 16px; }
+.mt-2 { margin-top: 32px; }
+.mb-1 { margin-bottom: 16px; }
+.small { font-size: 0.6em !important; opacity: 0.7; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.55em; font-weight: 600; letter-spacing: 0.04em; }
+
+/* ======== KEYFRAME ANIMATIONS ======== */
+@keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.08); opacity: 0.85; } }
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@keyframes glow-pulse { 0%,100% { filter: drop-shadow(0 0 8px currentColor); } 50% { filter: drop-shadow(0 0 24px currentColor); } }
+@keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes draw-in { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
+@keyframes slide-left { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes slide-right { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes counter-roll { from { opacity: 0; transform: translateY(20px) scale(0.8); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes orbit { from { transform: rotate(0deg) translateX(160px) rotate(0deg); } to { transform: rotate(360deg) translateX(160px) rotate(-360deg); } }
+@keyframes ripple { 0% { transform: scale(0.8); opacity: 0.6; } 50% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(0.8); opacity: 0.6; } }
+@keyframes shimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
+
+.anim-pulse { animation: pulse 2.5s ease-in-out infinite; }
+.anim-float { animation: float 3.5s ease-in-out infinite; }
+.anim-glow  { animation: glow-pulse 2s ease-in-out infinite; }
+.anim-spin  { animation: spin-slow 20s linear infinite; }
+.anim-fade-up { animation: fade-up 0.8s ease-out both; }
+
+/* Stagger delays */
+.delay-1 { animation-delay: 0.15s; }
+.delay-2 { animation-delay: 0.3s; }
+.delay-3 { animation-delay: 0.45s; }
+.delay-4 { animation-delay: 0.6s; }
+.delay-5 { animation-delay: 0.75s; }
+.delay-6 { animation-delay: 0.9s; }
+
+/* ======== SVG DIAGRAM STYLES ======== */
+svg text { font-family: 'Segoe UI', sans-serif; }
+svg .node-label { font-size: 11px; fill: #e0e0e8; text-anchor: middle; dominant-baseline: central; }
+svg .node-label-sm { font-size: 9px; fill: #c0c0d0; text-anchor: middle; dominant-baseline: central; }
+svg .edge { stroke-width: 1.5; fill: none; opacity: 0.5; }
+svg .edge-animated { stroke-dasharray: 8 4; animation: draw-in 2s ease-out both; stroke-dashoffset: 0; }
+
+/* ======== TITLE SLIDE SPECIAL ======== */
+.title-logo { width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--clr-governance); display: flex; align-items: center; justify-content: center; font-size: 2.2em; font-weight: 800; color: var(--clr-governance); margin: 0 auto 20px; animation: pulse 2.5s ease-in-out infinite; box-shadow: 0 0 60px rgba(255,215,0,0.3); position: relative; }
+.orbit-container { position: relative; width: 400px; height: 400px; margin: 0 auto; }
+.orbit-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); }
+.orbit-dot { position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; }
+.orbit-dot span { display: flex; width: 100%; height: 100%; border-radius: 50%; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #0a0a1a; }
+
+/* ======== PIPELINE / STEP STYLES ======== */
+.pipeline { display: flex; align-items: center; gap: 0; flex-wrap: wrap; justify-content: center; }
+.pipe-step { padding: 8px 14px; border-radius: 8px; font-size: 0.55em; font-weight: 600; white-space: nowrap; position: relative; }
+.pipe-arrow { font-size: 1.2em; color: rgba(255,255,255,0.3); margin: 0 2px; }
+.pipe-step.p0 { background: rgba(255,215,0,0.15); color: var(--clr-governance); border: 1px solid rgba(255,215,0,0.3); }
+.pipe-step.p1 { background: rgba(255,68,68,0.15); color: var(--clr-math); border: 1px solid rgba(255,68,68,0.3); }
+.pipe-step.p2 { background: rgba(68,136,255,0.15); color: var(--clr-experimental); border: 1px solid rgba(68,136,255,0.3); }
+.pipe-step.p3 { background: rgba(0,206,209,0.15); color: var(--clr-compute); border: 1px solid rgba(0,206,209,0.3); }
+.pipe-step.p4 { background: rgba(68,187,68,0.15); color: var(--clr-application); border: 1px solid rgba(68,187,68,0.3); }
+.pipe-step.p5 { background: rgba(187,187,34,0.15); color: var(--clr-services); border: 1px solid rgba(187,187,34,0.3); }
+.pipe-step.gauge { background: rgba(187,68,255,0.15); color: var(--clr-gauge); border: 1px solid rgba(187,68,255,0.3); }
+
+/* ======== COUNTER WIDGET ======== */
+.counter-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+.counter-box { text-align: center; padding: 18px 10px; }
+.counter-box .num { font-size: 2.2em; font-weight: 800; line-height: 1; }
+.counter-box .lbl { font-size: 0.5em; opacity: 0.7; margin-top: 6px; }
+
+/* ======== DOMAIN CARDS ======== */
+.domain-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 14px; }
+.domain-card { padding: 16px; border-radius: 12px; background: rgba(255,136,0,0.06); border: 1px solid rgba(255,136,0,0.2); text-align: center; transition: transform 0.3s; }
+.domain-card:hover { transform: scale(1.04); }
+.domain-card h4 { margin: 0 0 6px; font-size: 0.7em; color: var(--clr-domains); }
+.domain-card .d-id { font-size: 1.4em; font-weight: 800; color: var(--clr-domains); margin-bottom: 4px; }
+.domain-card p { font-size: 0.5em; margin: 4px 0 0; opacity: 0.8; }
+
+/* ======== INTERACTION PATTERN CARDS ======== */
+.pattern-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; }
+.pattern-card { padding: 16px; text-align: center; }
+.pattern-card .p-num { font-size: 1.6em; font-weight: 800; opacity: 0.3; }
+.pattern-card h4 { font-size: 0.65em; margin: 4px 0; }
+.pattern-card p { font-size: 0.48em; opacity: 0.7; }
+
+/* ======== PRINT ======== */
+@media print {
+  .reveal-viewport { background: white !important; }
+  .reveal { color: #222 !important; }
+  .glass { background: #f5f5f5 !important; border-color: #ccc !important; box-shadow: none !important; backdrop-filter: none !important; }
+  svg circle, svg rect { stroke-width: 2 !important; }
+  .neon-gold, .neon-red, .neon-blue, .neon-cyan, .neon-green, .neon-yellow, .neon-purple, .neon-orange { text-shadow: none !important; }
+}
+
+/* ======== SLIDE-SPECIFIC ======== */
+.reveal .slide-background { transition: background 0.6s ease; }
+.pillar-header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.pillar-header .pillar-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4em; font-weight: 800; flex-shrink: 0; }
+.agent-tag { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 0.52em; margin: 2px; font-weight: 600; }
+
+/* Memory layer styles */
+.mem-layer { padding: 14px 20px; border-radius: 10px; border-left: 4px solid; margin-bottom: 8px; }
+
+/* Cascade list */
+.cascade-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cascade-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; background: var(--glass-bg); border: 1px solid var(--glass-border); font-size: 0.58em; }
+.cascade-icon { font-size: 1.3em; flex-shrink: 0; }
+
+/* Principle cards */
+.principle-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.principle-card { padding: 20px; text-align: center; }
+.principle-card .p-icon { font-size: 2em; margin-bottom: 8px; }
+.principle-card h4 { font-size: 0.68em; margin: 0 0 6px; }
+.principle-card p { font-size: 0.48em; opacity: 0.7; margin: 0; }
+
+/* Tier circles */
+.tier-visual { position: relative; width: 360px; height: 360px; margin: 0 auto; }
+.tier-ring { position: absolute; border-radius: 50%; border: 2px solid; display: flex; align-items: center; justify-content: center; }
+
+/* Shimmer text */
+.shimmer-text {
+  background: linear-gradient(90deg, var(--clr-governance) 0%, #fff 50%, var(--clr-governance) 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmer 3s linear infinite;
+}
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+<!-- ════════════════ SLIDE 1: TITLE ════════════════ -->
+<section data-auto-animate>
+  <div class="text-center">
+    <div class="orbit-container" style="height:360px;">
+      <!-- Orbiting pillar dots -->
+      <svg viewBox="0 0 400 400" width="400" height="400" style="position:absolute;top:0;left:0;">
+        <!-- Orbit rings -->
+        <circle cx="200" cy="200" r="130" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+        <circle cx="200" cy="200" r="160" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+        <!-- Orbiting dots -->
+        <g style="animation: spin-slow 18s linear infinite; transform-origin: 200px 200px;">
+          <circle cx="330" cy="200" r="14" fill="#FF4444" opacity="0.9"/><text x="330" y="204" class="node-label" style="font-size:8px;fill:#0a0a1a;font-weight:700;">P1</text>
+        </g>
+        <g style="animation: spin-slow 22s linear infinite reverse; transform-origin: 200px 200px;">
+          <circle cx="200" cy="70" r="14" fill="#4488FF" opacity="0.9"/><text x="200" y="74" class="node-label" style="font-size:8px;fill:#0a0a1a;font-weight:700;">P2</text>
+        </g>
+        <g style="animation: spin-slow 16s linear infinite; transform-origin: 200px 200px;">
+          <circle cx="70" cy="200" r="14" fill="#00CED1" opacity="0.9"/><text x="70" y="204" class="node-label" style="font-size:8px;fill:#0a0a1a;font-weight:700;">P3</text>
+        </g>
+        <g style="animation: spin-slow 20s linear infinite reverse; transform-origin: 200px 200px;">
+          <circle cx="290" cy="313" r="14" fill="#44BB44" opacity="0.9"/><text x="290" y="317" class="node-label" style="font-size:8px;fill:#0a0a1a;font-weight:700;">P4</text>
+        </g>
+        <g style="animation: spin-slow 24s linear infinite; transform-origin: 200px 200px;">
+          <circle cx="110" cy="313" r="14" fill="#BBBB22" opacity="0.9"/><text x="110" y="317" class="node-label" style="font-size:8px;fill:#0a0a1a;font-weight:700;">P5</text>
+        </g>
+        <g style="animation: spin-slow 26s linear infinite reverse; transform-origin: 200px 200px;">
+          <circle cx="200" cy="330" r="14" fill="#BB44FF" opacity="0.9"/><text x="200" y="334" class="node-label" style="font-size:7px;fill:#0a0a1a;font-weight:700;">GC</text>
+        </g>
+        <!-- Center glow -->
+        <circle cx="200" cy="200" r="44" fill="rgba(255,215,0,0.08)">
+          <animate attributeName="r" values="44;52;44" dur="2.5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="200" cy="200" r="38" fill="none" stroke="#FFD700" stroke-width="2.5" opacity="0.9">
+          <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2.5s" repeatCount="indefinite"/>
+        </circle>
+        <text x="200" y="196" class="node-label" style="font-size:16px;fill:#FFD700;font-weight:800;">A0</text>
+        <text x="200" y="212" class="node-label" style="font-size:7px;fill:#FFD700;opacity:0.7;">ZERO</text>
+      </svg>
+    </div>
+    <h1 class="shimmer-text" style="margin-top:-10px;">Agent Zero</h1>
+    <p style="font-size:0.9em;opacity:0.6;margin-top:8px;">Architecture &amp; Orchestration</p>
+    <p style="font-size:0.65em;margin-top:20px;"><span class="neon-gold">56 Agents</span> &middot; <span style="color:rgba(255,255,255,0.5);">5 Pillars</span> &middot; <span class="neon-gold">1 Governance Layer</span></p>
+  </div>
+  <aside class="notes">Opening slide. Agent Zero is the sole user-facing interface that orchestrates 56 specialized agents across 5 pillars plus a GAUGE research council.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 2: THE PROBLEM ════════════════ -->
+<section data-auto-animate>
+  <div class="text-center" style="max-width:800px;margin:0 auto;">
+    <h2 style="font-size:1.4em;line-height:1.4;opacity:0.9;">How do you coordinate <span class="neon-red">mathematical theory</span>, <span class="neon-cyan">GPU experiments</span>, <span class="neon-green">paper writing</span>, and <span class="neon-purple">quality assurance</span> across <span class="neon-orange">10+ research tracks</span>?</h2>
+    <div class="fragment mt-2" style="animation: fade-up 0.6s ease-out both;">
+      <div class="glass" style="display:inline-block;padding:20px 40px;">
+        <p style="font-size:1.1em;margin:0;"><span class="neon-gold" style="font-weight:700;">Answer:</span> You build a hierarchy.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Frame the problem. Research orchestration requires coordination across theory, experiments, compute, analysis, and publication.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 3: SYSTEM OVERVIEW ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center mb-1" style="font-size:1.3em;">System Overview</h2>
+  <div class="text-center">
+    <svg viewBox="0 0 900 520" width="860" height="500" style="max-width:100%;">
+      <!-- Connecting lines (drawn first, behind nodes) -->
+      <line x1="450" y1="120" x2="150" y2="240" class="edge" stroke="#FF4444" stroke-dasharray="6 3"><animate attributeName="opacity" values="0;0.5" dur="1.2s" fill="freeze" begin="0.5s"/></line>
+      <line x1="450" y1="120" x2="300" y2="240" class="edge" stroke="#4488FF" stroke-dasharray="6 3"><animate attributeName="opacity" values="0;0.5" dur="1.2s" fill="freeze" begin="0.6s"/></line>
+      <line x1="450" y1="120" x2="450" y2="240" class="edge" stroke="#00CED1" stroke-dasharray="6 3"><animate attributeName="opacity" values="0;0.5" dur="1.2s" fill="freeze" begin="0.7s"/></line>
+      <line x1="450" y1="120" x2="600" y2="240" class="edge" stroke="#44BB44" stroke-dasharray="6 3"><animate attributeName="opacity" values="0;0.5" dur="1.2s" fill="freeze" begin="0.8s"/></line>
+      <line x1="450" y1="120" x2="750" y2="240" class="edge" stroke="#BBBB22" stroke-dasharray="6 3"><animate attributeName="opacity" values="0;0.5" dur="1.2s" fill="freeze" begin="0.9s"/></line>
+
+      <!-- Agent Zero -->
+      <g>
+        <circle cx="450" cy="100" r="40" fill="rgba(255,215,0,0.1)" stroke="#FFD700" stroke-width="2">
+          <animate attributeName="r" values="40;46;40" dur="3s" repeatCount="indefinite"/>
+        </circle>
+        <text x="450" y="96" class="node-label" style="font-size:14px;fill:#FFD700;font-weight:800;">Agent Zero</text>
+        <text x="450" y="112" class="node-label" style="font-size:9px;fill:#FFD700;opacity:0.7;">P0 Governance</text>
+      </g>
+
+      <!-- P1: Math -->
+      <g><rect x="100" y="220" width="100" height="44" rx="10" fill="rgba(255,68,68,0.12)" stroke="#FF4444" stroke-width="1.5"/>
+      <text x="150" y="238" class="node-label" style="font-size:11px;fill:#FF4444;font-weight:700;">P1 Math</text>
+      <text x="150" y="254" class="node-label-sm" style="fill:#FF4444;">15 agents</text></g>
+      <!-- P1 children -->
+      <line x1="120" y1="264" x2="80" y2="320" class="edge" stroke="#FF4444"/>
+      <line x1="150" y1="264" x2="150" y2="320" class="edge" stroke="#FF4444"/>
+      <line x1="180" y1="264" x2="220" y2="320" class="edge" stroke="#FF4444"/>
+      <g><rect x="40" y="320" width="80" height="30" rx="6" fill="rgba(255,68,68,0.06)" stroke="rgba(255,68,68,0.3)" stroke-width="1"/>
+      <text x="80" y="339" class="node-label-sm" style="fill:#FF4444;">Logicians</text></g>
+      <g><rect x="110" y="320" width="80" height="30" rx="6" fill="rgba(255,68,68,0.06)" stroke="rgba(255,68,68,0.3)" stroke-width="1"/>
+      <text x="150" y="339" class="node-label-sm" style="fill:#FF4444;">LTTA</text></g>
+      <g><rect x="180" y="320" width="80" height="30" rx="6" fill="rgba(255,68,68,0.06)" stroke="rgba(255,68,68,0.3)" stroke-width="1"/>
+      <text x="220" y="339" class="node-label-sm" style="fill:#FF4444;">Planner</text></g>
+
+      <!-- P2: Experimental -->
+      <g><rect x="250" y="220" width="100" height="44" rx="10" fill="rgba(68,136,255,0.12)" stroke="#4488FF" stroke-width="1.5"/>
+      <text x="300" y="238" class="node-label" style="font-size:11px;fill:#4488FF;font-weight:700;">P2 Exper.</text>
+      <text x="300" y="254" class="node-label-sm" style="fill:#4488FF;">8 agents</text></g>
+      <line x1="280" y1="264" x2="260" y2="320" class="edge" stroke="#4488FF"/>
+      <line x1="320" y1="264" x2="340" y2="320" class="edge" stroke="#4488FF"/>
+      <g><rect x="220" y="320" width="80" height="30" rx="6" fill="rgba(68,136,255,0.06)" stroke="rgba(68,136,255,0.3)" stroke-width="1"/>
+      <text x="260" y="339" class="node-label-sm" style="fill:#4488FF;">Squad Lead</text></g>
+      <g><rect x="300" y="320" width="80" height="30" rx="6" fill="rgba(68,136,255,0.06)" stroke="rgba(68,136,255,0.3)" stroke-width="1"/>
+      <text x="340" y="339" class="node-label-sm" style="fill:#4488FF;">Domain x5</text></g>
+
+      <!-- P3: Compute -->
+      <g><rect x="400" y="220" width="100" height="44" rx="10" fill="rgba(0,206,209,0.12)" stroke="#00CED1" stroke-width="1.5"/>
+      <text x="450" y="238" class="node-label" style="font-size:11px;fill:#00CED1;font-weight:700;">P3 Compute</text>
+      <text x="450" y="254" class="node-label-sm" style="fill:#00CED1;">9 agents</text></g>
+      <line x1="430" y1="264" x2="400" y2="320" class="edge" stroke="#00CED1"/>
+      <line x1="450" y1="264" x2="450" y2="320" class="edge" stroke="#00CED1"/>
+      <line x1="470" y1="264" x2="500" y2="320" class="edge" stroke="#00CED1"/>
+      <g><rect x="360" y="320" width="80" height="30" rx="6" fill="rgba(0,206,209,0.06)" stroke="rgba(0,206,209,0.3)" stroke-width="1"/>
+      <text x="400" y="339" class="node-label-sm" style="fill:#00CED1;">Pipeline</text></g>
+      <g><rect x="410" y="320" width="80" height="30" rx="6" fill="rgba(0,206,209,0.06)" stroke="rgba(0,206,209,0.3)" stroke-width="1"/>
+      <text x="450" y="339" class="node-label-sm" style="fill:#00CED1;">Monitor</text></g>
+      <g><rect x="460" y="320" width="80" height="30" rx="6" fill="rgba(0,206,209,0.06)" stroke="rgba(0,206,209,0.3)" stroke-width="1"/>
+      <text x="500" y="339" class="node-label-sm" style="fill:#00CED1;">Safety</text></g>
+
+      <!-- P4: Application -->
+      <g><rect x="550" y="220" width="100" height="44" rx="10" fill="rgba(68,187,68,0.12)" stroke="#44BB44" stroke-width="1.5"/>
+      <text x="600" y="238" class="node-label" style="font-size:11px;fill:#44BB44;font-weight:700;">P4 Analysis</text>
+      <text x="600" y="254" class="node-label-sm" style="fill:#44BB44;">4 agents</text></g>
+      <line x1="600" y1="264" x2="600" y2="320" class="edge" stroke="#44BB44"/>
+      <g><rect x="560" y="320" width="80" height="30" rx="6" fill="rgba(68,187,68,0.06)" stroke="rgba(68,187,68,0.3)" stroke-width="1"/>
+      <text x="600" y="339" class="node-label-sm" style="fill:#44BB44;">Draft+Bench</text></g>
+
+      <!-- P5: Services -->
+      <g><rect x="700" y="220" width="100" height="44" rx="10" fill="rgba(187,187,34,0.12)" stroke="#BBBB22" stroke-width="1.5"/>
+      <text x="750" y="238" class="node-label" style="font-size:11px;fill:#BBBB22;font-weight:700;">P5 Services</text>
+      <text x="750" y="254" class="node-label-sm" style="fill:#BBBB22;">18 agents</text></g>
+      <line x1="720" y1="264" x2="690" y2="320" class="edge" stroke="#BBBB22"/>
+      <line x1="750" y1="264" x2="750" y2="320" class="edge" stroke="#BBBB22"/>
+      <line x1="780" y1="264" x2="810" y2="320" class="edge" stroke="#BBBB22"/>
+      <g><rect x="650" y="320" width="80" height="30" rx="6" fill="rgba(187,187,34,0.06)" stroke="rgba(187,187,34,0.3)" stroke-width="1"/>
+      <text x="690" y="339" class="node-label-sm" style="fill:#BBBB22;">Writing</text></g>
+      <g><rect x="710" y="320" width="80" height="30" rx="6" fill="rgba(187,187,34,0.06)" stroke="rgba(187,187,34,0.3)" stroke-width="1"/>
+      <text x="750" y="339" class="node-label-sm" style="fill:#BBBB22;">Viz+Research</text></g>
+      <g><rect x="770" y="320" width="80" height="30" rx="6" fill="rgba(187,187,34,0.06)" stroke="rgba(187,187,34,0.3)" stroke-width="1"/>
+      <text x="810" y="339" class="node-label-sm" style="fill:#BBBB22;">Knowledge</text></g>
+
+      <!-- GAUGE Council -->
+      <g>
+        <rect x="340" y="420" width="220" height="44" rx="22" fill="rgba(187,68,255,0.1)" stroke="#BB44FF" stroke-width="1.5" stroke-dasharray="6 3"/>
+        <text x="450" y="438" class="node-label" style="font-size:12px;fill:#BB44FF;font-weight:700;">GAUGE Research Council</text>
+        <text x="450" y="454" class="node-label-sm" style="fill:#BB44FF;">12 specialist agents</text>
+      </g>
+      <line x1="450" y1="140" x2="450" y2="420" class="edge" stroke="#BB44FF" stroke-dasharray="4 6" opacity="0.25"/>
+    </svg>
+  </div>
+  <aside class="notes">The full hierarchy. Agent Zero at the top delegates to 5 pillar leads, each commanding specialist teams. GAUGE council operates as an advisory body.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 4: P0 GOVERNANCE ════════════════ -->
+<section data-auto-animate>
+  <div class="pillar-header">
+    <div class="pillar-icon" style="background:rgba(255,215,0,0.15);border:2px solid var(--clr-governance);color:var(--clr-governance);">P0</div>
+    <div><h2 style="margin:0;font-size:1.4em;" class="neon-gold">Governance</h2><p style="margin:0;font-size:0.6em;opacity:0.6;">The single point of contact</p></div>
+  </div>
+  <div class="flex-row">
+    <div class="flex-1 glass glow-gold fragment" data-fragment-index="1" style="animation: slide-left 0.5s ease-out both;">
+      <h3 style="font-size:0.8em;color:var(--clr-governance);margin-top:0;">Agent Zero</h3>
+      <p style="font-size:0.6em;">Sole user interface. Routes every request to the right pillar lead.</p>
+      <div class="flex-row mt-1" style="gap:8px;">
+        <span class="badge" style="background:rgba(255,215,0,0.2);color:var(--clr-governance);">Normal Mode</span>
+        <span class="badge" style="background:rgba(187,68,255,0.2);color:var(--clr-gauge);">Meeting Mode</span>
+      </div>
+      <p class="small mt-1">/convene triggers GAUGE council deliberation</p>
+    </div>
+    <div class="flex-1 glass glow-gold fragment" data-fragment-index="2" style="animation: slide-right 0.5s ease-out both;">
+      <h3 style="font-size:0.8em;color:var(--clr-governance);margin-top:0;">Three Pipeline Tiers</h3>
+      <div class="flex-col" style="gap:8px;">
+        <div style="padding:8px 12px;border-radius:8px;background:rgba(255,215,0,0.08);border-left:3px solid var(--clr-governance);font-size:0.58em;"><strong>Tier 1 (Global)</strong> — User + Agent Zero approval</div>
+        <div style="padding:8px 12px;border-radius:8px;background:rgba(255,215,0,0.05);border-left:3px solid rgba(255,215,0,0.5);font-size:0.58em;"><strong>Tier 2 (Routine)</strong> — Pillar Lead autonomy</div>
+        <div style="padding:8px 12px;border-radius:8px;background:rgba(255,215,0,0.03);border-left:3px solid rgba(255,215,0,0.3);font-size:0.58em;"><strong>Tier 3 (Sub-Routine)</strong> — Worker autonomy</div>
+      </div>
+    </div>
+  </div>
+  <div class="fragment glass glass-sm mt-1 text-center" data-fragment-index="3" style="border-color:rgba(255,215,0,0.2);">
+    <p style="font-size:0.55em;margin:0;opacity:0.8;">MoM (Minutes of Meeting) approval gates ensure every decision is documented and auditable</p>
+  </div>
+  <aside class="notes">P0 Governance. Agent Zero is the ONLY agent that talks to the user. Two modes: normal helpful assistant, and meeting mode for GAUGE council deliberations.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 5: P1 MATH ════════════════ -->
+<section data-auto-animate>
+  <div class="pillar-header">
+    <div class="pillar-icon" style="background:rgba(255,68,68,0.15);border:2px solid var(--clr-math);color:var(--clr-math);">P1</div>
+    <div><h2 style="margin:0;font-size:1.4em;" class="neon-red">Mathematics &amp; Theory</h2><p style="margin:0;font-size:0.6em;opacity:0.6;">15 agents &mdash; proof programme engine</p></div>
+  </div>
+  <div class="flex-row">
+    <div class="flex-1">
+      <div class="glass glow-red fragment" data-fragment-index="1">
+        <h3 style="font-size:0.75em;color:var(--clr-math);margin-top:0;">Agent Roster</h3>
+        <div style="font-size:0.55em;">
+          <p style="margin:4px 0;"><span class="agent-tag" style="background:rgba(255,68,68,0.2);color:#FF4444;">Logician (Lead)</span> + 5 domain logicians</p>
+          <p style="margin:4px 0;"><span class="agent-tag" style="background:rgba(255,68,68,0.15);color:#ff7777;">LTTA (Lead)</span> + 5 domain test agents</p>
+          <p style="margin:4px 0;"><span class="agent-tag" style="background:rgba(255,68,68,0.1);color:#ff9999;">Planner</span> <span class="agent-tag" style="background:rgba(255,68,68,0.1);color:#ff9999;">Proposal</span> <span class="agent-tag" style="background:rgba(255,68,68,0.1);color:#ff9999;">Feedback</span></p>
+        </div>
+      </div>
+    </div>
+    <div class="flex-1 fragment" data-fragment-index="2">
+      <svg viewBox="0 0 340 260" width="340" height="260">
+        <!-- Cycle: Plan → Theory → Test → Evaluate -->
+        <g>
+          <rect x="120" y="10" width="100" height="36" rx="18" fill="rgba(255,68,68,0.15)" stroke="#FF4444" stroke-width="1.5"/>
+          <text x="170" y="32" class="node-label" style="fill:#FF4444;font-size:12px;font-weight:700;">Plan</text>
+        </g>
+        <g>
+          <rect x="230" y="100" width="100" height="36" rx="18" fill="rgba(255,68,68,0.15)" stroke="#FF4444" stroke-width="1.5"/>
+          <text x="280" y="122" class="node-label" style="fill:#FF4444;font-size:12px;font-weight:700;">Theory</text>
+        </g>
+        <g>
+          <rect x="120" y="190" width="100" height="36" rx="18" fill="rgba(255,68,68,0.15)" stroke="#FF4444" stroke-width="1.5"/>
+          <text x="170" y="212" class="node-label" style="fill:#FF4444;font-size:12px;font-weight:700;">Test</text>
+        </g>
+        <g>
+          <rect x="10" y="100" width="100" height="36" rx="18" fill="rgba(255,68,68,0.15)" stroke="#FF4444" stroke-width="1.5"/>
+          <text x="60" y="122" class="node-label" style="fill:#FF4444;font-size:12px;font-weight:700;">Evaluate</text>
+        </g>
+        <!-- Arrows -->
+        <path d="M220 28 Q260 28 260 70 Q260 100 260 100" fill="none" stroke="#FF4444" stroke-width="1.5" marker-end="url(#arrowRed)">
+          <animate attributeName="stroke-dashoffset" from="200" to="0" dur="1.5s" fill="freeze"/>
+        </path>
+        <path d="M260 136 Q260 170 220 190 L220 190" fill="none" stroke="#FF4444" stroke-width="1.5" marker-end="url(#arrowRed)">
+          <animate attributeName="stroke-dashoffset" from="200" to="0" dur="1.5s" fill="freeze" begin="0.3s"/>
+        </path>
+        <path d="M120 208 Q80 208 80 170 Q80 136 80 136" fill="none" stroke="#FF4444" stroke-width="1.5" marker-end="url(#arrowRed)">
+          <animate attributeName="stroke-dashoffset" from="200" to="0" dur="1.5s" fill="freeze" begin="0.6s"/>
+        </path>
+        <path d="M80 100 Q80 60 120 28 L120 28" fill="none" stroke="#FF4444" stroke-width="1.5" marker-end="url(#arrowRed)">
+          <animate attributeName="stroke-dashoffset" from="200" to="0" dur="1.5s" fill="freeze" begin="0.9s"/>
+        </path>
+        <defs><marker id="arrowRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#FF4444"/></marker></defs>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">P1 has 15 agents. The core cycle: Planner creates work, Logicians develop theory, LTTA agents test claims, feedback evaluates and loops back.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 6: P2 EXPERIMENTAL ════════════════ -->
+<section data-auto-animate>
+  <div class="pillar-header">
+    <div class="pillar-icon" style="background:rgba(68,136,255,0.15);border:2px solid var(--clr-experimental);color:var(--clr-experimental);">P2</div>
+    <div><h2 style="margin:0;font-size:1.4em;" class="neon-blue">Experimental Execution</h2><p style="margin:0;font-size:0.6em;opacity:0.6;">8 agents &mdash; run the experiments</p></div>
+  </div>
+  <div class="flex-row">
+    <div class="flex-1 glass glow-blue fragment">
+      <h3 style="font-size:0.75em;color:var(--clr-experimental);margin-top:0;">Squad Lead</h3>
+      <p style="font-size:0.55em;">Coordinates all experiment execution. Delegates to domain specialists.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;">
+        <span class="agent-tag" style="background:rgba(68,136,255,0.15);color:#4488FF;">D1: S_n</span>
+        <span class="agent-tag" style="background:rgba(68,136,255,0.15);color:#4488FF;">D2: KG</span>
+        <span class="agent-tag" style="background:rgba(68,136,255,0.15);color:#4488FF;">D3: Mol</span>
+        <span class="agent-tag" style="background:rgba(68,136,255,0.15);color:#4488FF;">D4: SQL</span>
+        <span class="agent-tag" style="background:rgba(68,136,255,0.15);color:#4488FF;">D5: DL</span>
+      </div>
+    </div>
+    <div class="flex-1 glass glow-blue fragment">
+      <h3 style="font-size:0.75em;color:var(--clr-experimental);margin-top:0;">Support Agents</h3>
+      <div class="flex-col" style="gap:6px;">
+        <div style="font-size:0.55em;padding:6px 10px;border-radius:6px;background:rgba(68,136,255,0.06);border:1px solid rgba(68,136,255,0.15);">
+          <strong>Dev-Optimizer</strong> &mdash; code quality, performance
+        </div>
+        <div style="font-size:0.55em;padding:6px 10px;border-radius:6px;background:rgba(68,136,255,0.06);border:1px solid rgba(68,136,255,0.15);">
+          <strong>Test-Runner</strong> &mdash; validation suites
+        </div>
+        <div style="font-size:0.55em;padding:6px 10px;border-radius:6px;background:rgba(68,136,255,0.06);border:1px solid rgba(68,136,255,0.15);">
+          <strong>Compliance-Checker</strong> &mdash; methodology adherence
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="fragment mt-1 text-center">
+    <svg viewBox="0 0 700 60" width="700" height="60">
+      <text x="30" y="35" style="font-size:11px;fill:#4488FF;font-weight:600;">P2 fan-out:</text>
+      <rect x="130" y="14" width="80" height="32" rx="6" fill="rgba(68,136,255,0.12)" stroke="#4488FF" stroke-width="1"/>
+      <text x="170" y="34" class="node-label" style="font-size:10px;fill:#4488FF;">Squad Lead</text>
+      <line x1="210" y1="30" x2="260" y2="14" stroke="#4488FF" stroke-width="1" opacity="0.5"/>
+      <line x1="210" y1="30" x2="260" y2="30" stroke="#4488FF" stroke-width="1" opacity="0.5"/>
+      <line x1="210" y1="30" x2="260" y2="46" stroke="#4488FF" stroke-width="1" opacity="0.5"/>
+      <rect x="260" y="2" width="60" height="22" rx="4" fill="rgba(255,136,0,0.1)" stroke="rgba(255,136,0,0.3)" stroke-width="1"/><text x="290" y="17" class="node-label-sm" style="fill:#FF8800;">D1-D2</text>
+      <rect x="260" y="20" width="60" height="22" rx="4" fill="rgba(255,136,0,0.1)" stroke="rgba(255,136,0,0.3)" stroke-width="1"/><text x="290" y="35" class="node-label-sm" style="fill:#FF8800;">D3</text>
+      <rect x="260" y="38" width="60" height="22" rx="4" fill="rgba(255,136,0,0.1)" stroke="rgba(255,136,0,0.3)" stroke-width="1"/><text x="290" y="53" class="node-label-sm" style="fill:#FF8800;">D4-D5</text>
+      <text x="350" y="35" style="font-size:14px;fill:rgba(255,255,255,0.3);">&#x2192;</text>
+      <text x="380" y="35" style="font-size:10px;fill:#00CED1;">hands off to P3</text>
+    </svg>
+  </div>
+  <aside class="notes">P2 is the experiment factory. Squad Lead fans out work to 5 domain experimentalists, supported by dev-optimizer, test-runner, and compliance-checker.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 7: P3 COMPUTE ════════════════ -->
+<section data-auto-animate>
+  <div class="pillar-header">
+    <div class="pillar-icon" style="background:rgba(0,206,209,0.15);border:2px solid var(--clr-compute);color:var(--clr-compute);">P3</div>
+    <div><h2 style="margin:0;font-size:1.4em;" class="neon-cyan">Compute Infrastructure</h2><p style="margin:0;font-size:0.6em;opacity:0.6;">9 agents &mdash; GPU lifecycle management</p></div>
+  </div>
+  <div class="flex-row">
+    <div class="flex-1 glass glow-cyan fragment">
+      <h3 style="font-size:0.75em;color:var(--clr-compute);margin-top:0;">Core Team</h3>
+      <div class="flex-col" style="gap:4px;font-size:0.55em;">
+        <div><span class="agent-tag" style="background:rgba(0,206,209,0.2);color:#00CED1;">Pipeline Runner (Lead)</span></div>
+        <div><span class="agent-tag" style="background:rgba(0,206,209,0.12);color:#00CED1;">Pod Manager</span> <span class="agent-tag" style="background:rgba(0,206,209,0.12);color:#00CED1;">Health Monitor</span></div>
+        <div><span class="agent-tag" style="background:rgba(0,206,209,0.12);color:#00CED1;">Debugger</span> <span class="agent-tag" style="background:rgba(0,206,209,0.12);color:#00CED1;">Env Manager</span></div>
+      </div>
+    </div>
+    <div class="flex-1 glass glow-cyan fragment">
+      <h3 style="font-size:0.75em;color:var(--clr-compute);margin-top:0;">Safety Gate</h3>
+      <div class="flex-col" style="gap:4px;font-size:0.55em;">
+        <div><span class="agent-tag" style="background:rgba(0,206,209,0.12);color:#00CED1;">Notification Hub</span></div>
+        <div><span class="agent-tag" style="background:rgba(0,206,209,0.12);color:#00CED1;">Compliance Auditor</span></div>
+        <div><span class="agent-tag" style="background:rgba(0,206,209,0.12);color:#00CED1;">Tools Mapper</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="fragment mt-1">
+    <p style="font-size:0.6em;color:var(--clr-compute);margin-bottom:8px;font-weight:600;">GPU Lifecycle Pipeline</p>
+    <div class="pipeline">
+      <div class="pipe-step p3">create</div><span class="pipe-arrow">&#x25B6;</span>
+      <div class="pipe-step p3">launch</div><span class="pipe-arrow">&#x25B6;</span>
+      <div class="pipe-step p3">monitor</div><span class="pipe-arrow">&#x25B6;</span>
+      <div class="pipe-step p3">debug</div><span class="pipe-arrow">&#x25B6;</span>
+      <div class="pipe-step p3">cleanup</div>
+    </div>
+  </div>
+  <aside class="notes">P3 manages the full GPU lifecycle. Safety Gate sub-cluster ensures compliance and cost control. Pod Manager handles RunPod API interactions.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 8: P4 APPLICATION ════════════════ -->
+<section data-auto-animate>
+  <div class="pillar-header">
+    <div class="pillar-icon" style="background:rgba(68,187,68,0.15);border:2px solid var(--clr-application);color:var(--clr-application);">P4</div>
+    <div><h2 style="margin:0;font-size:1.4em;" class="neon-green">Analysis &amp; Presentation</h2><p style="margin:0;font-size:0.6em;opacity:0.6;">4 agents &mdash; results to papers</p></div>
+  </div>
+  <div class="flex-row mt-1">
+    <div class="flex-1 glass glow-green fragment">
+      <h3 style="font-size:0.75em;color:var(--clr-application);margin-top:0;">Agent Roster</h3>
+      <div class="flex-col" style="gap:6px;font-size:0.55em;">
+        <div style="padding:6px 10px;border-radius:6px;background:rgba(68,187,68,0.08);border:1px solid rgba(68,187,68,0.2);"><strong>Application Lead</strong> &mdash; screens results for applicability</div>
+        <div style="padding:6px 10px;border-radius:6px;background:rgba(68,187,68,0.06);border:1px solid rgba(68,187,68,0.15);"><strong>Benchmark Runner</strong> &mdash; standardized evaluations</div>
+        <div style="padding:6px 10px;border-radius:6px;background:rgba(68,187,68,0.06);border:1px solid rgba(68,187,68,0.15);"><strong>Paper Drafter</strong> &mdash; academic writing</div>
+        <div style="padding:6px 10px;border-radius:6px;background:rgba(68,187,68,0.06);border:1px solid rgba(68,187,68,0.15);"><strong>Presentation Builder</strong> &mdash; slides and visuals</div>
+      </div>
+    </div>
+    <div class="flex-1 fragment">
+      <svg viewBox="0 0 280 200" width="280" height="200">
+        <defs><marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#44BB44"/></marker></defs>
+        <rect x="80" y="10" width="120" height="32" rx="8" fill="rgba(68,187,68,0.12)" stroke="#44BB44" stroke-width="1.5"/>
+        <text x="140" y="30" class="node-label" style="fill:#44BB44;font-size:11px;">Analyze</text>
+        <line x1="140" y1="42" x2="140" y2="64" stroke="#44BB44" stroke-width="1.5" marker-end="url(#arrowGreen)"/>
+        <rect x="80" y="66" width="120" height="32" rx="8" fill="rgba(68,187,68,0.10)" stroke="#44BB44" stroke-width="1.2"/>
+        <text x="140" y="86" class="node-label" style="fill:#44BB44;font-size:11px;">Draft</text>
+        <line x1="140" y1="98" x2="140" y2="120" stroke="#44BB44" stroke-width="1.5" marker-end="url(#arrowGreen)"/>
+        <rect x="80" y="122" width="120" height="32" rx="8" fill="rgba(68,187,68,0.08)" stroke="#44BB44" stroke-width="1.0"/>
+        <text x="140" y="142" class="node-label" style="fill:#44BB44;font-size:11px;">Present</text>
+        <line x1="140" y1="154" x2="140" y2="176" stroke="#44BB44" stroke-width="1.5" marker-end="url(#arrowGreen)"/>
+        <text x="140" y="192" class="node-label" style="fill:#44BB44;font-size:10px;opacity:0.7;">Output artifacts</text>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">P4 is the output pipeline. Raw results go through analysis, paper drafting, and presentation building to produce publication-ready artifacts.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 9: P5 SERVICES ════════════════ -->
+<section data-auto-animate>
+  <div class="pillar-header">
+    <div class="pillar-icon" style="background:rgba(187,187,34,0.15);border:2px solid var(--clr-services);color:var(--clr-services);">P5</div>
+    <div><h2 style="margin:0;font-size:1.4em;" class="neon-yellow">Content &amp; Utility Services</h2><p style="margin:0;font-size:0.6em;opacity:0.6;">18 agents &mdash; the largest pillar</p></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px;">
+    <div class="glass glass-sm glow-yellow fragment" style="animation: fade-up 0.5s ease-out both;">
+      <h4 style="font-size:0.6em;color:var(--clr-services);margin:0 0 6px;">Writing</h4>
+      <div style="font-size:0.45em;line-height:1.8;">
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">research-writer</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">blog-writer</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">proofreader</span>
+      </div>
+    </div>
+    <div class="glass glass-sm glow-yellow fragment" style="animation: fade-up 0.5s ease-out 0.15s both;">
+      <h4 style="font-size:0.6em;color:var(--clr-services);margin:0 0 6px;">Visualization</h4>
+      <div style="font-size:0.45em;line-height:1.8;">
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">diagram-creator</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">graph-plotter</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">figure-exporter</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">slide-designer</span>
+      </div>
+    </div>
+    <div class="glass glass-sm glow-yellow fragment" style="animation: fade-up 0.5s ease-out 0.3s both;">
+      <h4 style="font-size:0.6em;color:var(--clr-services);margin:0 0 6px;">Research Support</h4>
+      <div style="font-size:0.45em;line-height:1.8;">
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">web-researcher</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">citation-manager</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">source-scout</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">corpus-extractor</span>
+      </div>
+    </div>
+    <div class="glass glass-sm glow-yellow fragment" style="animation: fade-up 0.5s ease-out 0.45s both;">
+      <h4 style="font-size:0.6em;color:var(--clr-services);margin:0 0 6px;">Knowledge + QA</h4>
+      <div style="font-size:0.45em;line-height:1.8;">
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">epistemic-dev</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">obsidian-updater</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">syntax-checker</span><br>
+        <span class="agent-tag" style="background:rgba(187,187,34,0.12);color:#BBBB22;">format-linter</span>
+      </div>
+    </div>
+  </div>
+  <div class="fragment text-center mt-1">
+    <span class="agent-tag" style="background:rgba(187,187,34,0.2);color:#BBBB22;font-size:0.6em;padding:6px 16px;">Services Lead coordinates all sub-teams</span>
+  </div>
+  <aside class="notes">P5 is the utility backbone with 18 agents. Writing, visualization, research support, and knowledge management, plus quality assurance agents.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 10: GAUGE COUNCIL ════════════════ -->
+<section data-auto-animate>
+  <div class="pillar-header">
+    <div class="pillar-icon" style="background:rgba(187,68,255,0.15);border:2px solid var(--clr-gauge);color:var(--clr-gauge);border-radius:50%;">GC</div>
+    <div><h2 style="margin:0;font-size:1.4em;" class="neon-purple">GAUGE Research Council</h2><p style="margin:0;font-size:0.6em;opacity:0.6;">12 specialist agents &mdash; truth-seeking mandate</p></div>
+  </div>
+  <div class="flex-row" style="margin-top:12px;">
+    <div class="flex-1 glass glow-purple fragment">
+      <h4 style="font-size:0.65em;color:var(--clr-gauge);margin:0 0 8px;">Theory Team</h4>
+      <div style="font-size:0.5em;line-height:2;">
+        <span class="agent-tag" style="background:rgba(187,68,255,0.15);color:#BB44FF;">sheaf-theorist</span>
+        <span class="agent-tag" style="background:rgba(187,68,255,0.15);color:#BB44FF;">aql-architect</span>
+        <span class="agent-tag" style="background:rgba(187,68,255,0.15);color:#BB44FF;">composition-theorist</span>
+      </div>
+    </div>
+    <div class="flex-1 glass glow-purple fragment">
+      <h4 style="font-size:0.65em;color:var(--clr-gauge);margin:0 0 8px;">Bridge Team</h4>
+      <div style="font-size:0.5em;line-height:2;">
+        <span class="agent-tag" style="background:rgba(187,68,255,0.15);color:#BB44FF;">wtm-analyst</span>
+        <span class="agent-tag" style="background:rgba(187,68,255,0.15);color:#BB44FF;">singularity-hunter</span>
+        <span class="agent-tag" style="background:rgba(187,68,255,0.15);color:#BB44FF;">decoder-strategist</span>
+      </div>
+    </div>
+    <div class="flex-1 glass glow-purple fragment">
+      <h4 style="font-size:0.65em;color:var(--clr-gauge);margin:0 0 8px;">Applied Team</h4>
+      <div style="font-size:0.5em;line-height:2;">
+        <span class="agent-tag" style="background:rgba(187,68,255,0.15);color:#BB44FF;">benchmark-strategist</span>
+        <span class="agent-tag" style="background:rgba(187,68,255,0.15);color:#BB44FF;">scale-theorist</span>
+        <span class="agent-tag" style="background:rgba(187,68,255,0.15);color:#BB44FF;">security-architect</span>
+      </div>
+    </div>
+  </div>
+  <div class="flex-row mt-1">
+    <div class="flex-1 glass glass-sm glow-purple fragment text-center">
+      <span class="agent-tag" style="background:rgba(187,68,255,0.2);color:#BB44FF;">Wryko Moderator</span>
+      <p style="font-size:0.48em;margin:6px 0 0;opacity:0.7;">Coordinates debates, enforces epistemic standards</p>
+    </div>
+    <div class="flex-1 glass glass-sm glow-purple fragment text-center">
+      <span class="agent-tag" style="background:rgba(187,68,255,0.2);color:#BB44FF;">Devils Advocate</span>
+      <span class="agent-tag" style="background:rgba(187,68,255,0.2);color:#BB44FF;">Epistemic Arbiter</span>
+      <p style="font-size:0.48em;margin:6px 0 0;opacity:0.7;">Governance: challenge claims, arbitrate disputes</p>
+    </div>
+  </div>
+  <aside class="notes">GAUGE Research Council: 12 specialist agents with a truth-seeking mandate. They deliberate on theoretical claims and experimental directions. Devils Advocate ensures rigor.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 11: 5 DOMAINS ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center neon-orange" style="font-size:1.4em;">The 5 Domains</h2>
+  <div class="domain-grid mt-1">
+    <div class="domain-card glass fragment" style="animation: fade-up 0.5s ease-out both;">
+      <div class="d-id">D1</div>
+      <h4>S_n Symmetric Groups</h4>
+      <p>|S_n| = n!</p>
+      <p style="opacity:0.5;font-size:0.45em;margin-top:8px;">Permutation algebra</p>
+    </div>
+    <div class="domain-card glass fragment" style="animation: fade-up 0.5s ease-out 0.1s both;">
+      <div class="d-id">D2</div>
+      <h4>Knowledge Graphs</h4>
+      <p>Sheaf on graph</p>
+      <p style="opacity:0.5;font-size:0.45em;margin-top:8px;">Triple structures</p>
+    </div>
+    <div class="domain-card glass fragment" style="animation: fade-up 0.5s ease-out 0.2s both;">
+      <div class="d-id">D3</div>
+      <h4>Molecular Structures</h4>
+      <p>SO(3) equivariant</p>
+      <p style="opacity:0.5;font-size:0.45em;margin-top:8px;">SMILES notation</p>
+    </div>
+    <div class="domain-card glass fragment" style="animation: fade-up 0.5s ease-out 0.3s both;">
+      <div class="d-id">D4</div>
+      <h4>Text-to-SQL</h4>
+      <p>Relational algebra</p>
+      <p style="opacity:0.5;font-size:0.45em;margin-top:8px;">Query synthesis</p>
+    </div>
+    <div class="domain-card glass fragment" style="animation: fade-up 0.5s ease-out 0.4s both;">
+      <div class="d-id">D5</div>
+      <h4>Description Logic</h4>
+      <p>Concept lattice</p>
+      <p style="opacity:0.5;font-size:0.45em;margin-top:8px;">Ontology reasoning</p>
+    </div>
+  </div>
+  <div class="fragment mt-2 text-center glass glass-sm" style="border-color:rgba(255,136,0,0.2);">
+    <p style="font-size:0.55em;margin:0;">Each domain connects to 3 agent types: <span class="neon-red">logician-X</span>, <span class="neon-red">ltta-X</span>, <span class="neon-blue">experimentalist-X</span></p>
+  </div>
+  <aside class="notes">Five algebraically distinct domains, each with its own mathematical structure. Each domain has dedicated logician, test, and experimentalist agents.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 12: DELEGATION vs REPORTING ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center" style="font-size:1.3em;">Delegation vs Reporting</h2>
+  <div class="flex-row mt-1" style="align-items:stretch;">
+    <div class="flex-1 glass fragment text-center" style="border-color:rgba(255,215,0,0.2);">
+      <h3 style="font-size:0.85em;color:var(--clr-governance);margin-top:0;">Delegation flows DOWN</h3>
+      <svg viewBox="0 0 200 260" width="180" height="240">
+        <defs><marker id="arrowDown" viewBox="0 0 10 10" refX="5" refY="10" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 5 10 L 10 0 z" fill="#FFD700"/></marker></defs>
+        <circle cx="100" cy="30" r="20" fill="rgba(255,215,0,0.15)" stroke="#FFD700" stroke-width="1.5"/>
+        <text x="100" y="34" class="node-label" style="fill:#FFD700;font-size:10px;">A0</text>
+        <line x1="100" y1="50" x2="100" y2="80" stroke="#FFD700" stroke-width="2" marker-end="url(#arrowDown)"/>
+        <circle cx="100" cy="100" r="16" fill="rgba(255,215,0,0.08)" stroke="rgba(255,215,0,0.5)" stroke-width="1.2"/>
+        <text x="100" y="104" class="node-label-sm" style="fill:#FFD700;">Lead</text>
+        <line x1="100" y1="116" x2="60" y2="150" stroke="#FFD700" stroke-width="1.5" marker-end="url(#arrowDown)"/>
+        <line x1="100" y1="116" x2="140" y2="150" stroke="#FFD700" stroke-width="1.5" marker-end="url(#arrowDown)"/>
+        <circle cx="60" cy="168" r="14" fill="rgba(255,215,0,0.05)" stroke="rgba(255,215,0,0.3)" stroke-width="1"/>
+        <text x="60" y="172" class="node-label-sm" style="fill:rgba(255,215,0,0.7);">W1</text>
+        <circle cx="140" cy="168" r="14" fill="rgba(255,215,0,0.05)" stroke="rgba(255,215,0,0.3)" stroke-width="1"/>
+        <text x="140" y="172" class="node-label-sm" style="fill:rgba(255,215,0,0.7);">W2</text>
+      </svg>
+    </div>
+    <div class="flex-1 fragment text-center" style="display:flex;align-items:center;justify-content:center;">
+      <div class="glass" style="border-color:rgba(255,68,68,0.3);padding:16px 24px;">
+        <h3 style="font-size:0.75em;color:var(--clr-math);margin:0 0 6px;">Escalation</h3>
+        <p style="font-size:0.5em;margin:0;opacity:0.8;">Breaks the chain.<br>Worker &rarr; Agent Zero directly.</p>
+        <svg viewBox="0 0 100 80" width="80" height="64" style="margin-top:8px;">
+          <defs><marker id="arrowEsc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#FF4444"/></marker></defs>
+          <path d="M20 70 Q10 40 50 10" fill="none" stroke="#FF4444" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrowEsc)"/>
+          <circle cx="20" cy="70" r="6" fill="rgba(255,68,68,0.2)" stroke="#FF4444" stroke-width="1"/>
+          <circle cx="50" cy="10" r="8" fill="rgba(255,215,0,0.2)" stroke="#FFD700" stroke-width="1"/>
+        </svg>
+      </div>
+    </div>
+    <div class="flex-1 glass fragment text-center" style="border-color:rgba(68,136,255,0.2);">
+      <h3 style="font-size:0.85em;color:var(--clr-experimental);margin-top:0;">Reports flow UP</h3>
+      <svg viewBox="0 0 200 260" width="180" height="240">
+        <defs><marker id="arrowUp" viewBox="0 0 10 10" refX="5" refY="0" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 10 L 5 0 L 10 10 z" fill="#4488FF"/></marker></defs>
+        <circle cx="100" cy="30" r="20" fill="rgba(68,136,255,0.15)" stroke="#4488FF" stroke-width="1.5"/>
+        <text x="100" y="34" class="node-label" style="fill:#4488FF;font-size:10px;">A0</text>
+        <line x1="100" y1="80" x2="100" y2="50" stroke="#4488FF" stroke-width="2" marker-end="url(#arrowUp)"/>
+        <circle cx="100" cy="100" r="16" fill="rgba(68,136,255,0.08)" stroke="rgba(68,136,255,0.5)" stroke-width="1.2"/>
+        <text x="100" y="104" class="node-label-sm" style="fill:#4488FF;">Lead</text>
+        <line x1="60" y1="150" x2="100" y2="116" stroke="#4488FF" stroke-width="1.5" marker-end="url(#arrowUp)"/>
+        <line x1="140" y1="150" x2="100" y2="116" stroke="#4488FF" stroke-width="1.5" marker-end="url(#arrowUp)"/>
+        <circle cx="60" cy="168" r="14" fill="rgba(68,136,255,0.05)" stroke="rgba(68,136,255,0.3)" stroke-width="1"/>
+        <text x="60" y="172" class="node-label-sm" style="fill:rgba(68,136,255,0.7);">W1</text>
+        <circle cx="140" cy="168" r="14" fill="rgba(68,136,255,0.05)" stroke="rgba(68,136,255,0.3)" stroke-width="1"/>
+        <text x="140" y="172" class="node-label-sm" style="fill:rgba(68,136,255,0.7);">W2</text>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">Delegation flows downward through the hierarchy, reports flow upward. Escalation is the escape hatch for workers to bypass their lead and reach Agent Zero directly.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 13: 6 INTERACTION PATTERNS ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center" style="font-size:1.3em;">6 Interaction Patterns</h2>
+  <div class="pattern-grid mt-1">
+    <div class="glass glass-sm fragment">
+      <div class="p-num neon-gold">01</div>
+      <h4 style="color:var(--clr-governance);">Sync Delegation</h4>
+      <p>A &rarr; B with blocking result report</p>
+    </div>
+    <div class="glass glass-sm fragment">
+      <div class="p-num neon-blue">02</div>
+      <h4 style="color:var(--clr-experimental);">Async Fire-and-Forget</h4>
+      <p>Launch with background watcher</p>
+    </div>
+    <div class="glass glass-sm fragment">
+      <div class="p-num neon-cyan">03</div>
+      <h4 style="color:var(--clr-compute);">Broadcast Fan-Out</h4>
+      <p>One &rarr; N domain specialists</p>
+    </div>
+    <div class="glass glass-sm fragment">
+      <div class="p-num neon-red">04</div>
+      <h4 style="color:var(--clr-math);">Feedback Loop</h4>
+      <p>Plan &rarr; Theory &rarr; Test &rarr; Evaluate</p>
+    </div>
+    <div class="glass glass-sm fragment">
+      <div class="p-num neon-green">05</div>
+      <h4 style="color:var(--clr-application);">Cross-Pillar Handoff</h4>
+      <p>P1 &rarr; P2 &rarr; P3 &rarr; P4 &rarr; P5</p>
+    </div>
+    <div class="glass glass-sm fragment">
+      <div class="p-num neon-purple">06</div>
+      <h4 style="color:var(--clr-gauge);">Approval Gates</h4>
+      <p>Three-tier safety checks</p>
+    </div>
+  </div>
+  <aside class="notes">Six fundamental interaction patterns cover all agent-to-agent communication modes. From simple sync delegation to complex cross-pillar handoffs with approval gates.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 14: FULL EXPERIMENT PIPELINE ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center" style="font-size:1.3em;">Full Experiment Pipeline</h2>
+  <p class="text-center small">End-to-end: theory to publication</p>
+  <div class="mt-2">
+    <div class="pipeline" style="gap:0;flex-wrap:wrap;justify-content:center;">
+      <div class="pipe-step p0 fragment" style="animation:fade-up 0.3s ease-out both;">estimate</div><span class="pipe-arrow fragment">&#x25B6;</span>
+      <div class="pipe-step p0 fragment" style="animation:fade-up 0.3s ease-out 0.1s both;">review</div><span class="pipe-arrow fragment">&#x25B6;</span>
+      <div class="pipe-step p0 fragment" style="animation:fade-up 0.3s ease-out 0.15s both;">approve</div><span class="pipe-arrow fragment">&#x25B6;</span>
+      <div class="pipe-step p3 fragment" style="animation:fade-up 0.3s ease-out 0.2s both;">create_pod</div><span class="pipe-arrow fragment">&#x25B6;</span>
+      <div class="pipe-step p2 fragment" style="animation:fade-up 0.3s ease-out 0.25s both;">launch</div><span class="pipe-arrow fragment">&#x25B6;</span>
+      <div class="pipe-step p3 fragment" style="animation:fade-up 0.3s ease-out 0.3s both;">monitor</div><span class="pipe-arrow fragment">&#x25B6;</span>
+      <div class="pipe-step p4 fragment" style="animation:fade-up 0.3s ease-out 0.35s both;">analyze</div><span class="pipe-arrow fragment">&#x25B6;</span>
+      <div class="pipe-step p5 fragment" style="animation:fade-up 0.3s ease-out 0.4s both;">draft</div><span class="pipe-arrow fragment">&#x25B6;</span>
+      <div class="pipe-step p3 fragment" style="animation:fade-up 0.3s ease-out 0.45s both;">notify</div><span class="pipe-arrow fragment">&#x25B6;</span>
+      <div class="pipe-step p3 fragment" style="animation:fade-up 0.3s ease-out 0.5s both;">cleanup</div>
+    </div>
+  </div>
+  <div class="flex-row mt-2 fragment">
+    <div class="flex-1 text-center"><span class="badge" style="background:rgba(255,215,0,0.15);color:var(--clr-governance);">P0 Governance</span></div>
+    <div class="flex-1 text-center"><span class="badge" style="background:rgba(68,136,255,0.15);color:var(--clr-experimental);">P2 Experiment</span></div>
+    <div class="flex-1 text-center"><span class="badge" style="background:rgba(0,206,209,0.15);color:var(--clr-compute);">P3 Compute</span></div>
+    <div class="flex-1 text-center"><span class="badge" style="background:rgba(68,187,68,0.15);color:var(--clr-application);">P4 Analysis</span></div>
+    <div class="flex-1 text-center"><span class="badge" style="background:rgba(187,187,34,0.15);color:var(--clr-services);">P5 Services</span></div>
+  </div>
+  <aside class="notes">The full pipeline touches all pillars. Colors show which pillar owns each step. From cost estimation through approval, execution, analysis, drafting, notification, and cleanup.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 15: EVENT-DRIVEN CASCADES ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center" style="font-size:1.3em;">Event-Driven Cascades</h2>
+  <p class="text-center small">8 triggers that set off chain reactions</p>
+  <div class="cascade-list mt-1">
+    <div class="cascade-item fragment" style="animation: slide-left 0.4s ease-out both;">
+      <span class="cascade-icon">&#x1F3AF;</span>
+      <div><strong style="color:var(--clr-experimental);">on-experiment-complete</strong><br><span class="small">Triggers analysis, drafting, notification</span></div>
+    </div>
+    <div class="cascade-item fragment" style="animation: slide-right 0.4s ease-out both;">
+      <span class="cascade-icon">&#x1F4DD;</span>
+      <div><strong style="color:var(--clr-governance);">on-mom-complete</strong><br><span class="small">Archives decisions, updates registry</span></div>
+    </div>
+    <div class="cascade-item fragment" style="animation: slide-left 0.4s ease-out 0.1s both;">
+      <span class="cascade-icon">&#x1F30D;</span>
+      <div><strong style="color:var(--clr-domains);">on-domain-added</strong><br><span class="small">Spawns logician, LTTA, experimentalist</span></div>
+    </div>
+    <div class="cascade-item fragment" style="animation: slide-right 0.4s ease-out 0.1s both;">
+      <span class="cascade-icon">&#x26A0;</span>
+      <div><strong style="color:var(--clr-math);">on-error-detected</strong><br><span class="small">Escalation + debugger dispatch</span></div>
+    </div>
+    <div class="cascade-item fragment" style="animation: slide-left 0.4s ease-out 0.2s both;">
+      <span class="cascade-icon">&#x2705;</span>
+      <div><strong style="color:var(--clr-application);">on-gate-passed</strong><br><span class="small">Unlocks next pipeline stage</span></div>
+    </div>
+    <div class="cascade-item fragment" style="animation: slide-right 0.4s ease-out 0.2s both;">
+      <span class="cascade-icon">&#x1F50D;</span>
+      <div><strong style="color:var(--clr-gauge);">on-claim-validated</strong><br><span class="small">Updates proof programme, claim registry</span></div>
+    </div>
+    <div class="cascade-item fragment" style="animation: slide-left 0.4s ease-out 0.3s both;">
+      <span class="cascade-icon">&#x1F4E6;</span>
+      <div><strong style="color:var(--clr-services);">on-pre-compaction</strong><br><span class="small">Memory cleanup, archive old context</span></div>
+    </div>
+    <div class="cascade-item fragment" style="animation: slide-right 0.4s ease-out 0.3s both;">
+      <span class="cascade-icon">&#x1F504;</span>
+      <div><strong style="color:var(--clr-compute);">rebuild-all</strong><br><span class="small">Full system regeneration</span></div>
+    </div>
+  </div>
+  <aside class="notes">Eight cascade triggers create automated chain reactions. When an experiment completes, it triggers analysis, drafting, and notification automatically.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 16: THREE-TIER PIPELINE ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center" style="font-size:1.3em;">Three-Tier Pipeline Control</h2>
+  <div class="text-center mt-1">
+    <svg viewBox="0 0 500 420" width="480" height="400">
+      <!-- Outer ring: Tier 1 -->
+      <circle cx="250" cy="200" r="180" fill="none" stroke="rgba(255,215,0,0.2)" stroke-width="2" stroke-dasharray="8 4">
+        <animate attributeName="stroke-dashoffset" from="0" to="-48" dur="4s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="250" cy="200" r="180" fill="rgba(255,215,0,0.02)"/>
+      <text x="250" y="32" class="node-label" style="fill:#FFD700;font-size:11px;font-weight:600;">Tier 1: Global</text>
+      <text x="250" y="46" class="node-label" style="fill:#FFD700;font-size:8px;opacity:0.6;">User + Agent Zero</text>
+
+      <!-- Middle ring: Tier 2 -->
+      <circle cx="250" cy="200" r="120" fill="none" stroke="rgba(68,136,255,0.25)" stroke-width="2" stroke-dasharray="6 3">
+        <animate attributeName="stroke-dashoffset" from="0" to="36" dur="3s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="250" cy="200" r="120" fill="rgba(68,136,255,0.02)"/>
+      <text x="250" y="96" class="node-label" style="fill:#4488FF;font-size:10px;font-weight:600;">Tier 2: Routine</text>
+      <text x="250" y="108" class="node-label" style="fill:#4488FF;font-size:8px;opacity:0.6;">Pillar Leads</text>
+
+      <!-- Inner ring: Tier 3 -->
+      <circle cx="250" cy="200" r="60" fill="none" stroke="rgba(0,206,209,0.3)" stroke-width="2">
+        <animate attributeName="r" values="58;62;58" dur="2s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="250" cy="200" r="60" fill="rgba(0,206,209,0.04)"/>
+      <text x="250" y="192" class="node-label" style="fill:#00CED1;font-size:10px;font-weight:600;">Tier 3</text>
+      <text x="250" y="206" class="node-label" style="fill:#00CED1;font-size:8px;opacity:0.6;">Workers</text>
+
+      <!-- Arrows: commands in -->
+      <path d="M250 14 L250 54" fill="none" stroke="#FFD700" stroke-width="1.5" marker-end="url(#arrowGoldSm)" opacity="0.7"/>
+      <text x="268" y="38" style="font-size:8px;fill:#FFD700;opacity:0.6;">commands</text>
+
+      <!-- Arrows: reports out -->
+      <path d="M250 382 L250 396" fill="none" stroke="#4488FF" stroke-width="1.5" marker-end="url(#arrowBlueSm)" opacity="0.7"/>
+      <text x="268" y="398" style="font-size:8px;fill:#4488FF;opacity:0.6;">reports</text>
+
+      <!-- Pillar lead dots on Tier 2 ring -->
+      <circle cx="370" cy="200" r="8" fill="#FF4444" opacity="0.8"><animate attributeName="opacity" values="0.8;0.5;0.8" dur="2s" repeatCount="indefinite"/></circle>
+      <circle cx="310" cy="296" r="8" fill="#4488FF" opacity="0.8"><animate attributeName="opacity" values="0.8;0.5;0.8" dur="2s" repeatCount="indefinite" begin="0.3s"/></circle>
+      <circle cx="190" cy="296" r="8" fill="#00CED1" opacity="0.8"><animate attributeName="opacity" values="0.8;0.5;0.8" dur="2s" repeatCount="indefinite" begin="0.6s"/></circle>
+      <circle cx="130" cy="200" r="8" fill="#44BB44" opacity="0.8"><animate attributeName="opacity" values="0.8;0.5;0.8" dur="2s" repeatCount="indefinite" begin="0.9s"/></circle>
+      <circle cx="190" cy="104" r="8" fill="#BBBB22" opacity="0.8"><animate attributeName="opacity" values="0.8;0.5;0.8" dur="2s" repeatCount="indefinite" begin="1.2s"/></circle>
+
+      <defs>
+        <marker id="arrowGoldSm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#FFD700"/></marker>
+        <marker id="arrowBlueSm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4488FF"/></marker>
+      </defs>
+    </svg>
+  </div>
+  <aside class="notes">Concentric model. Global tier requires user approval, routine tier gives autonomy to pillar leads, sub-routine tier lets workers operate independently within their scope.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 17: MEMORY ARCHITECTURE ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center" style="font-size:1.3em;">Memory Architecture</h2>
+  <p class="text-center small">Four layers of persistent state</p>
+  <div class="flex-col mt-1" style="max-width:700px;margin:0 auto;">
+    <div class="mem-layer glass fragment" style="border-left-color:var(--clr-governance);animation:slide-left 0.4s ease-out both;">
+      <h4 style="font-size:0.7em;color:var(--clr-governance);margin:0 0 4px;">Global Memory</h4>
+      <p style="font-size:0.52em;margin:0;opacity:0.8;">knowledge-base &middot; experiment-registry &middot; decision-log</p>
+    </div>
+    <div class="mem-layer glass fragment" style="border-left-color:var(--clr-experimental);animation:slide-right 0.4s ease-out 0.1s both;">
+      <h4 style="font-size:0.7em;color:var(--clr-experimental);margin:0 0 4px;">Pillar Memory <span class="small">(per pillar)</span></h4>
+      <p style="font-size:0.52em;margin:0;opacity:0.8;">working-context &middot; shared-findings &middot; open-questions</p>
+    </div>
+    <div class="mem-layer glass fragment" style="border-left-color:var(--clr-gauge);animation:slide-left 0.4s ease-out 0.2s both;">
+      <h4 style="font-size:0.7em;color:var(--clr-gauge);margin:0 0 4px;">Protocol Memory</h4>
+      <p style="font-size:0.52em;margin:0;opacity:0.8;">claim-registry &middot; approval-audit &middot; workflow-runs</p>
+    </div>
+    <div class="mem-layer glass fragment" style="border-left-color:var(--clr-compute);animation:slide-right 0.4s ease-out 0.3s both;">
+      <h4 style="font-size:0.7em;color:var(--clr-compute);margin:0 0 4px;">Governance State</h4>
+      <p style="font-size:0.52em;margin:0;opacity:0.8;">state.yaml &middot; MoM documents &middot; agent manifests</p>
+    </div>
+  </div>
+  <aside class="notes">Four memory layers. Global is shared by all agents. Pillar memory is scoped. Protocol memory tracks claims and approvals. Governance state is the system configuration.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 18: CROSS-PILLAR HANDOFF ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center" style="font-size:1.3em;">Cross-Pillar Handoff</h2>
+  <p class="text-center small">A work packet traverses the full system</p>
+  <div class="text-center mt-2">
+    <svg viewBox="0 0 800 180" width="780" height="170">
+      <defs>
+        <marker id="arrowWhite" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(255,255,255,0.4)"/></marker>
+        <radialGradient id="orbGlow">
+          <stop offset="0%" stop-color="#FFD700" stop-opacity="0.8"/>
+          <stop offset="100%" stop-color="#FFD700" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+
+      <!-- Pillar stations -->
+      <g class="fragment" data-fragment-index="1">
+        <rect x="20" y="50" width="120" height="60" rx="12" fill="rgba(255,68,68,0.1)" stroke="#FF4444" stroke-width="1.5"/>
+        <text x="80" y="76" class="node-label" style="fill:#FF4444;font-size:12px;font-weight:700;">P1 Theory</text>
+        <text x="80" y="96" class="node-label-sm" style="fill:#FF4444;">Theory ready</text>
+      </g>
+
+      <line x1="140" y1="80" x2="180" y2="80" stroke="rgba(255,255,255,0.3)" stroke-width="1.5" marker-end="url(#arrowWhite)" class="fragment" data-fragment-index="2"/>
+
+      <g class="fragment" data-fragment-index="2">
+        <rect x="180" y="50" width="120" height="60" rx="12" fill="rgba(68,136,255,0.1)" stroke="#4488FF" stroke-width="1.5"/>
+        <text x="240" y="76" class="node-label" style="fill:#4488FF;font-size:12px;font-weight:700;">P2 Exper.</text>
+        <text x="240" y="96" class="node-label-sm" style="fill:#4488FF;">Designed</text>
+      </g>
+
+      <line x1="300" y1="80" x2="340" y2="80" stroke="rgba(255,255,255,0.3)" stroke-width="1.5" marker-end="url(#arrowWhite)" class="fragment" data-fragment-index="3"/>
+
+      <g class="fragment" data-fragment-index="3">
+        <rect x="340" y="50" width="120" height="60" rx="12" fill="rgba(0,206,209,0.1)" stroke="#00CED1" stroke-width="1.5"/>
+        <text x="400" y="76" class="node-label" style="fill:#00CED1;font-size:12px;font-weight:700;">P3 Compute</text>
+        <text x="400" y="96" class="node-label-sm" style="fill:#00CED1;">Results ready</text>
+      </g>
+
+      <line x1="460" y1="80" x2="500" y2="80" stroke="rgba(255,255,255,0.3)" stroke-width="1.5" marker-end="url(#arrowWhite)" class="fragment" data-fragment-index="4"/>
+
+      <g class="fragment" data-fragment-index="4">
+        <rect x="500" y="50" width="120" height="60" rx="12" fill="rgba(68,187,68,0.1)" stroke="#44BB44" stroke-width="1.5"/>
+        <text x="560" y="76" class="node-label" style="fill:#44BB44;font-size:12px;font-weight:700;">P4 Analysis</text>
+        <text x="560" y="96" class="node-label-sm" style="fill:#44BB44;">Complete</text>
+      </g>
+
+      <line x1="620" y1="80" x2="660" y2="80" stroke="rgba(255,255,255,0.3)" stroke-width="1.5" marker-end="url(#arrowWhite)" class="fragment" data-fragment-index="5"/>
+
+      <g class="fragment" data-fragment-index="5">
+        <rect x="660" y="50" width="120" height="60" rx="12" fill="rgba(187,187,34,0.1)" stroke="#BBBB22" stroke-width="1.5"/>
+        <text x="720" y="76" class="node-label" style="fill:#BBBB22;font-size:12px;font-weight:700;">P5 Services</text>
+        <text x="720" y="96" class="node-label-sm" style="fill:#BBBB22;">Published</text>
+      </g>
+
+      <!-- Glowing orb traveling across (animated) -->
+      <circle r="8" fill="url(#orbGlow)" filter="url(#glow)" class="fragment" data-fragment-index="6">
+        <animateMotion dur="4s" repeatCount="indefinite" path="M80,80 L240,80 L400,80 L560,80 L720,80 L80,80"/>
+      </circle>
+    </svg>
+  </div>
+  <aside class="notes">Cross-pillar handoff: a work packet flows from P1 theory through P2 experiment design, P3 compute execution, P4 analysis, to P5 publication. Each pillar adds value.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 19: BY THE NUMBERS ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center" style="font-size:1.3em;">By The Numbers</h2>
+  <div class="counter-grid mt-2">
+    <div class="counter-box glass fragment" style="animation: counter-roll 0.5s ease-out both;">
+      <div class="num neon-gold">56</div>
+      <div class="lbl">Agents</div>
+    </div>
+    <div class="counter-box glass fragment" style="animation: counter-roll 0.5s ease-out 0.1s both;">
+      <div class="num neon-blue">6</div>
+      <div class="lbl">Pillars</div>
+    </div>
+    <div class="counter-box glass fragment" style="animation: counter-roll 0.5s ease-out 0.15s both;">
+      <div class="num neon-cyan">12</div>
+      <div class="lbl">Pipeline Sequences</div>
+    </div>
+    <div class="counter-box glass fragment" style="animation: counter-roll 0.5s ease-out 0.2s both;">
+      <div class="num neon-red">8</div>
+      <div class="lbl">Cascade Triggers</div>
+    </div>
+    <div class="counter-box glass fragment" style="animation: counter-roll 0.5s ease-out 0.25s both;">
+      <div class="num neon-green">6</div>
+      <div class="lbl">Interaction Patterns</div>
+    </div>
+    <div class="counter-box glass fragment" style="animation: counter-roll 0.5s ease-out 0.3s both;">
+      <div class="num neon-purple">13</div>
+      <div class="lbl">JSON Schemas</div>
+    </div>
+    <div class="counter-box glass fragment" style="animation: counter-roll 0.5s ease-out 0.35s both;">
+      <div class="num neon-orange">5</div>
+      <div class="lbl">Domains</div>
+    </div>
+    <div class="counter-box glass fragment" style="animation: counter-roll 0.5s ease-out 0.4s both;">
+      <div class="num neon-gold">3</div>
+      <div class="lbl">Pipeline Tiers</div>
+    </div>
+    <div class="counter-box glass fragment" style="animation: counter-roll 0.5s ease-out 0.45s both;">
+      <div class="num neon-yellow">79</div>
+      <div class="lbl">Memory Files</div>
+    </div>
+    <div class="counter-box glass fragment" style="animation: counter-roll 0.5s ease-out 0.5s both;">
+      <div class="num neon-cyan">62</div>
+      <div class="lbl">Protocol Files</div>
+    </div>
+  </div>
+  <aside class="notes">Key metrics of the system. 56 agents, 6 pillars, 12 pipeline sequences, and extensive protocol/memory infrastructure.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 20: DESIGN PRINCIPLES ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center" style="font-size:1.3em;">Design Principles</h2>
+  <div class="principle-grid mt-1">
+    <div class="glass principle-card fragment" style="animation: fade-up 0.4s ease-out both;">
+      <div class="p-icon" style="opacity:0.8;">&#x1F4B0;</div>
+      <h4 class="neon-green">Zero API Costs</h4>
+      <p>All open-source models on rented GPU. No proprietary API calls.</p>
+    </div>
+    <div class="glass principle-card fragment" style="animation: fade-up 0.4s ease-out 0.1s both;">
+      <div class="p-icon" style="opacity:0.8;">&#x1F916;</div>
+      <h4 class="neon-blue">Zero Human Annotation</h4>
+      <p>Ground truth KBs, benchmarks, LLM-as-judge. No manual labeling.</p>
+    </div>
+    <div class="glass principle-card fragment" style="animation: fade-up 0.4s ease-out 0.2s both;">
+      <div class="p-icon" style="opacity:0.8;">&#x1F4CA;</div>
+      <h4 class="neon-red">Statistical Rigor</h4>
+      <p>Confidence intervals, significance tests, effect sizes on every claim.</p>
+    </div>
+    <div class="glass principle-card fragment" style="animation: fade-up 0.4s ease-out 0.3s both;">
+      <div class="p-icon" style="opacity:0.8;">&#x1F504;</div>
+      <h4 class="neon-cyan">Reproducibility</h4>
+      <p>Exact model IDs, seeds, hyperparameters recorded in every result.</p>
+    </div>
+    <div class="glass principle-card fragment" style="animation: fade-up 0.4s ease-out 0.4s both;">
+      <div class="p-icon" style="opacity:0.8;">&#x1F464;</div>
+      <h4 class="neon-gold">Single Point of Contact</h4>
+      <p>Only Agent Zero talks to the user. Clean, consistent interface.</p>
+    </div>
+    <div class="glass principle-card fragment" style="animation: fade-up 0.4s ease-out 0.5s both;">
+      <div class="p-icon" style="opacity:0.8;">&#x1F6E1;</div>
+      <h4 class="neon-purple">Truth-Seeking Mandate</h4>
+      <p>GAUGE council challenges claims. Devils Advocate enforces honesty.</p>
+    </div>
+  </div>
+  <aside class="notes">Six design principles guide every decision. Zero external costs, full reproducibility, statistical rigor, and a truth-seeking mandate through the GAUGE council.</aside>
+</section>
+
+<!-- ════════════════ SLIDE 21: WHAT'S NEXT ════════════════ -->
+<section data-auto-animate>
+  <h2 class="text-center shimmer-text" style="font-size:1.5em;">What's Next</h2>
+  <div class="flex-row mt-2" style="max-width:800px;margin-left:auto;margin-right:auto;">
+    <div class="flex-1 glass fragment" style="border-color:rgba(255,68,68,0.2);animation: slide-left 0.5s ease-out both;">
+      <h3 style="font-size:0.8em;margin-top:0;"><span class="neon-red">Proof Programme</span></h3>
+      <p style="font-size:0.55em;">Advance through remaining stages. Sheaf-theoretic unification of AQL discretisation across all domains.</p>
+    </div>
+    <div class="flex-1 glass fragment" style="border-color:rgba(255,136,0,0.2);animation: fade-up 0.5s ease-out 0.15s both;">
+      <h3 style="font-size:0.8em;margin-top:0;"><span class="neon-orange">Scale to 13+ Domains</span></h3>
+      <p style="font-size:0.55em;">Power analysis shows 13 domains needed for significant cross-domain ANOVA. Expand domain coverage.</p>
+    </div>
+  </div>
+  <div class="flex-row" style="max-width:800px;margin-left:auto;margin-right:auto;">
+    <div class="flex-1 glass fragment" style="border-color:rgba(187,68,255,0.2);animation: fade-up 0.5s ease-out 0.3s both;">
+      <h3 style="font-size:0.8em;margin-top:0;"><span class="neon-purple">Decoder Attention</span></h3>
+      <p style="font-size:0.55em;">Attention mass singularity analysis. Within-domain tests for algebraic structure detection.</p>
+    </div>
+    <div class="flex-1 glass fragment" style="border-color:rgba(0,206,209,0.2);animation: slide-right 0.5s ease-out 0.45s both;">
+      <h3 style="font-size:0.8em;margin-top:0;"><span class="neon-cyan">Production Deploy</span></h3>
+      <p style="font-size:0.55em;">From research orchestration to production multi-adapter knowledge graph system.</p>
+    </div>
+  </div>
+  <div class="fragment text-center mt-2">
+    <div class="glass" style="display:inline-block;padding:14px 36px;border-color:rgba(255,215,0,0.3);">
+      <p style="font-size:0.8em;margin:0;font-weight:600;" class="neon-gold">56 agents. 1 mission. Zero compromises.</p>
+    </div>
+  </div>
+  <aside class="notes">Roadmap: complete proof programme, scale to 13+ domains for statistical power, decoder attention analysis, and ultimately production deployment of the multi-adapter system.</aside>
+</section>
+
+</div><!-- /slides -->
+</div><!-- /reveal -->
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script>
+Reveal.initialize({
+  hash: true,
+  slideNumber: 'c/t',
+  showSlideNumber: 'all',
+  transition: 'slide',
+  transitionSpeed: 'default',
+  backgroundTransition: 'fade',
+  autoAnimateEasing: 'ease-in-out',
+  autoAnimateDuration: 0.8,
+  width: 1920,
+  height: 1080,
+  margin: 0.06,
+  minScale: 0.2,
+  maxScale: 2.0,
+  center: true,
+  controlsTutorial: false,
+  progress: true,
+  overview: true,
+  keyboard: true,
+  touch: true,
+  hideInactiveCursor: true,
+  hideCursorTime: 3000
+});
+</script>
+</body>
+</html>

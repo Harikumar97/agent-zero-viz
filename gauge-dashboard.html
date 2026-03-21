@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAUGE Research — Live Dashboard</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a1a;--card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.08);
+  --text:#e0e0e0;--dim:#888;--glow:rgba(255,255,255,0.02);
+  --p0:#FFD700;--p1:#FF4444;--p2:#4488FF;--p3:#00CED1;--p4:#44BB44;--p5:#BB44FF;--gs:#FF8C00;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,-apple-system,sans-serif;line-height:1.6;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.15);border-radius:3px}
+
+/* Glass card */
+.glass{background:var(--card);border:1px solid var(--border);border-radius:16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:all .3s}
+.glass:hover{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.15)}
+
+/* Layout */
+.container{max-width:1400px;margin:0 auto;padding:24px 20px}
+section{margin-bottom:48px}
+.section-title{font-size:1.4rem;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.section-title::before{content:'';display:inline-block;width:4px;height:24px;border-radius:2px;background:linear-gradient(180deg,var(--p0),var(--p2))}
+
+/* ===== HEADER ===== */
+.header{text-align:center;padding:48px 20px 32px}
+.header h1{font-size:2.8rem;font-weight:800;background:linear-gradient(135deg,var(--p0),var(--p1),var(--p2),var(--p3),var(--p4),var(--p5));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:8px}
+.header .subtitle{color:var(--dim);font-size:1.15rem;margin-bottom:20px}
+.status-badge{display:inline-block;padding:6px 20px;border-radius:99px;font-size:0.85rem;font-weight:700;letter-spacing:1px;background:rgba(68,187,68,0.15);color:#44BB44;border:1px solid rgba(68,187,68,0.3);animation:pulse-badge 3s ease-in-out infinite}
+@keyframes pulse-badge{0%,100%{box-shadow:0 0 8px rgba(68,187,68,0.2)}50%{box-shadow:0 0 20px rgba(68,187,68,0.4)}}
+
+/* Quick stats row */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:24px}
+.stat-card{text-align:center;padding:16px 12px}
+.stat-val{font-size:1.8rem;font-weight:800}
+.stat-label{font-size:0.75rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+
+/* ===== PROOF PROGRAMME ===== */
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;position:relative}
+.stage-card{padding:24px;position:relative;overflow:hidden;cursor:default}
+.stage-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:16px 16px 0 0}
+.stage-card[data-stage="1"]::before{background:var(--p0)}
+.stage-card[data-stage="2"]::before{background:var(--p1)}
+.stage-card[data-stage="3"]::before{background:var(--p2)}
+.stage-card[data-stage="4"]::before{background:var(--p3)}
+.stage-num{font-size:0.7rem;text-transform:uppercase;letter-spacing:2px;color:var(--dim);margin-bottom:4px}
+.stage-name{font-size:1.1rem;font-weight:700;margin-bottom:8px}
+.stage-status{display:inline-block;padding:2px 10px;border-radius:99px;font-size:0.7rem;font-weight:700;background:rgba(68,187,68,0.15);color:#44BB44;margin-bottom:12px}
+.stage-metrics{font-size:0.8rem;color:var(--dim);line-height:1.8}
+.stage-metrics .val{color:var(--text);font-weight:600;font-family:'SF Mono',Consolas,monospace}
+.stage-connector{display:none}
+@media(min-width:1200px){
+  .stages{grid-template-columns:repeat(4,1fr)}
+}
+
+/* Pulse animation between stages */
+.stages-wrapper{position:relative}
+.pulse-line{position:absolute;top:50%;height:2px;background:linear-gradient(90deg,transparent,rgba(68,187,68,0.4),transparent);z-index:0;display:none}
+@media(min-width:1200px){
+  .pulse-line{display:block;left:5%;right:5%;animation:flow 3s linear infinite}
+}
+@keyframes flow{0%{background-position:0 0}100%{background-position:200px 0}}
+
+/* ===== AGENT GRAPH ===== */
+.agent-section{position:relative}
+#agent-canvas{width:100%;border-radius:16px;background:rgba(0,0,0,0.3);border:1px solid var(--border);cursor:grab;touch-action:none}
+#agent-canvas:active{cursor:grabbing}
+.agent-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;justify-content:center}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:0.75rem;color:var(--dim)}
+.legend-dot{width:10px;height:10px;border-radius:50%}
+.agent-tooltip{position:fixed;padding:10px 14px;background:rgba(20,20,40,0.95);border:1px solid rgba(255,255,255,0.15);border-radius:10px;font-size:0.8rem;pointer-events:none;z-index:1000;display:none;max-width:260px;backdrop-filter:blur(8px)}
+.agent-tooltip .tt-name{font-weight:700;margin-bottom:2px}
+.agent-tooltip .tt-pillar{font-size:0.7rem;color:var(--dim)}
+
+/* ===== EXPERIMENT RESULTS ===== */
+.results-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.result-card{padding:20px}
+.result-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.result-name{font-weight:700;font-size:1rem}
+.result-badge{padding:2px 8px;border-radius:99px;font-size:0.65rem;font-weight:700}
+.badge-pass{background:rgba(68,187,68,0.15);color:#44BB44}
+.badge-fail{background:rgba(255,68,68,0.15);color:#FF4444}
+.badge-info{background:rgba(68,136,255,0.15);color:#4488FF}
+.badge-warn{background:rgba(255,165,0,0.15);color:#FFA500}
+.result-metrics{font-size:0.82rem;color:var(--dim);line-height:1.9}
+.result-metrics .highlight{color:#FFD700;font-weight:600}
+.result-metrics .val{color:var(--text);font-family:'SF Mono',Consolas,monospace;font-weight:500}
+
+/* ===== DELEGATION THREADS ===== */
+.threads{display:flex;flex-direction:column;gap:20px}
+.thread-card{padding:24px}
+.thread-id{font-family:'SF Mono',Consolas,monospace;font-size:0.8rem;color:var(--p3);margin-bottom:4px}
+.thread-meta{font-size:0.75rem;color:var(--dim);margin-bottom:16px}
+.thread-timeline{display:flex;align-items:center;gap:0;flex-wrap:wrap}
+.thread-node{padding:8px 14px;border-radius:10px;font-size:0.78rem;font-weight:600;white-space:nowrap;border:1px solid rgba(255,255,255,0.1)}
+.thread-arrow{color:var(--dim);font-size:1rem;padding:0 8px;flex-shrink:0}
+.thread-node.failed{border-color:rgba(255,68,68,0.4);background:rgba(255,68,68,0.08)}
+.thread-result{margin-top:12px;font-size:0.8rem;color:var(--dim);padding:8px 12px;background:rgba(255,255,255,0.02);border-radius:8px;border-left:3px solid rgba(255,255,255,0.1)}
+
+/* ===== BUDGET ===== */
+.budget-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.budget-card{padding:20px;text-align:center}
+.budget-val{font-size:2rem;font-weight:800;margin-bottom:4px}
+.budget-label{font-size:0.8rem;color:var(--dim)}
+.budget-bar{height:6px;background:rgba(255,255,255,0.06);border-radius:3px;margin-top:8px;overflow:hidden}
+.budget-fill{height:100%;border-radius:3px;transition:width 1s ease}
+
+/* ===== TICKER ===== */
+.ticker-wrap{overflow:hidden;position:relative;padding:16px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.ticker{display:flex;gap:60px;animation:scroll-ticker 45s linear infinite;white-space:nowrap}
+.ticker:hover{animation-play-state:paused}
+.ticker-item{font-size:0.85rem;color:var(--dim);flex-shrink:0;padding:0 20px}
+.ticker-item .icon{margin-right:8px}
+@keyframes scroll-ticker{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+
+/* ===== NAV ===== */
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:12px 24px;display:flex;gap:16px;justify-content:center;background:rgba(10,10,26,0.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);transition:transform .3s}
+.nav a{font-size:0.75rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;padding:4px 12px;border-radius:99px;transition:all .2s}
+.nav a:hover,.nav a.active{color:var(--text);background:rgba(255,255,255,0.08)}
+.spacer-nav{height:56px}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:768px){
+  .header h1{font-size:1.8rem}
+  .stats-row{grid-template-columns:repeat(2,1fr)}
+  .stages{grid-template-columns:1fr}
+  .results-grid{grid-template-columns:1fr}
+  .budget-grid{grid-template-columns:repeat(2,1fr)}
+  .nav{gap:6px;padding:8px 12px}
+  .nav a{font-size:0.65rem;padding:4px 8px}
+  .container{padding:16px 12px}
+}
+@media(max-width:480px){
+  .stats-row{grid-template-columns:1fr 1fr}
+  .budget-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav class="nav" id="nav">
+  <a href="#proof">Proof</a>
+  <a href="#agents">Agents</a>
+  <a href="#results">Results</a>
+  <a href="#threads">Threads</a>
+  <a href="#budget">Budget</a>
+</nav>
+<div class="spacer-nav"></div>
+
+<!-- Header -->
+<header class="header" id="top">
+  <h1>GAUGE Research &mdash; Live Dashboard</h1>
+  <p class="subtitle">Mathematical Framework for Knowledge Composition at Scale</p>
+  <span class="status-badge">ALL 4 STAGES PASS</span>
+  <div class="container">
+    <div class="stats-row">
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p0)">75</div><div class="stat-label">Agents</div></div>
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p1)">4/4</div><div class="stat-label">Stages Pass</div></div>
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p2)">16</div><div class="stat-label">Adapters Trained</div></div>
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p3)">$57.57</div><div class="stat-label">Total Spend</div></div>
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p4)">15/15</div><div class="stat-label">Composition Pairs</div></div>
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p5)">12</div><div class="stat-label">GAUGE Specialists</div></div>
+    </div>
+  </div>
+</header>
+
+<!-- Proof Programme -->
+<section id="proof" class="container">
+  <h2 class="section-title">Proof Programme</h2>
+  <div class="stages-wrapper">
+    <div class="pulse-line"></div>
+    <div class="stages">
+      <div class="glass stage-card" data-stage="1">
+        <div class="stage-num">Stage 1</div>
+        <div class="stage-name">Domain Characterisation</div>
+        <span class="stage-status">PASS</span>
+        <div class="stage-metrics">
+          Gate: <span class="val">AQL &ge; 95%</span> on all domains<br>
+          D1 S<sub>n</sub>: <span class="val">100%</span><br>
+          D2 KG: <span class="val">97%</span><br>
+          D3 Mol: <span class="val">98%</span><br>
+          D4 SQL: <span class="val">100%</span><br>
+          D5 DL: <span class="val">100%</span><br>
+          <span style="color:var(--p0)">5/5 domains pass</span>
+        </div>
+      </div>
+      <div class="glass stage-card" data-stage="2">
+        <div class="stage-num">Stage 2</div>
+        <div class="stage-name">Circuit Verification</div>
+        <span class="stage-status">PASS</span>
+        <div class="stage-metrics">
+          Encoder WTM: <span class="val">F1 = 0.9999</span><br>
+          Decoder probe: <span class="val">100% accuracy</span><br>
+          Decoder CKA swap: <span class="val">7.9x</span><br>
+          All 32 layers verified<br>
+          <span style="color:var(--p1)">Dual-circuit confirmed</span>
+        </div>
+      </div>
+      <div class="glass stage-card" data-stage="3">
+        <div class="stage-num">Stage 3</div>
+        <div class="stage-name">Sheaf Consistency</div>
+        <span class="stage-status">PASS</span>
+        <div class="stage-metrics">
+          Gate: <span class="val">adapter specificity v2</span><br>
+          Geometric mean: <span class="val">108.6</span><br>
+          Kill tests: <span class="val">4/4 PASS</span><br>
+          &lambda;<sub>1</sub> = <span class="val">0.173</span>, CKA = <span class="val">0.22</span><br>
+          <span style="color:var(--p2)">Independence verified</span>
+        </div>
+      </div>
+      <div class="glass stage-card" data-stage="4">
+        <div class="stage-num">Stage 4</div>
+        <div class="stage-name">Compositional Closure</div>
+        <span class="stage-status">PASS</span>
+        <div class="stage-metrics">
+          Gate: <span class="val">superadditivity &gt; 1.0</span><br>
+          Measured: <span class="val">1.80x</span> superadditivity<br>
+          Verified: <span class="val">15/15 pairs</span><br>
+          Loop x MUX: unstable (noted)<br>
+          <span style="color:var(--p3)">Composition works</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Agent System -->
+<section id="agents" class="container agent-section">
+  <h2 class="section-title">Agent System &mdash; 75 Agents, 6 Pillars + Specialists</h2>
+  <canvas id="agent-canvas" width="1360" height="700"></canvas>
+  <div class="agent-legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--p0)"></div>P0: Governance (3)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--p1)"></div>P1: Theory (15)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--p2)"></div>P2: Execution (9)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--p3)"></div>P3: Infrastructure (13)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--p4)"></div>P4: Application (4)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--p5)"></div>P5: Services (19)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--gs)"></div>GAUGE (12)</div>
+  </div>
+</section>
+<div class="agent-tooltip" id="tooltip"></div>
+
+<!-- Experiment Results -->
+<section id="results" class="container">
+  <h2 class="section-title">Experiment Results</h2>
+  <div class="results-grid">
+
+    <div class="glass result-card">
+      <div class="result-header">
+        <span class="result-name">T19: Kill Tests</span>
+        <span class="result-badge badge-pass">4/4 PASS</span>
+      </div>
+      <div class="result-metrics">
+        Spectral gap &lambda;<sub>1</sub> = <span class="val">0.173</span><br>
+        CKA cross-domain = <span class="val">0.22</span><br>
+        HellaSwag delta = <span class="val">0.0001</span><br>
+        <span class="highlight">All independence gates satisfied</span>
+      </div>
+    </div>
+
+    <div class="glass result-card">
+      <div class="result-header">
+        <span class="result-name">T20: Factorial Design</span>
+        <span class="result-badge badge-info">COMPLETE</span>
+      </div>
+      <div class="result-metrics">
+        Loop &eta;&sup2; = <span class="val">0.354</span> (main effect)<br>
+        Interactions dominate BAMBOOGLE<br>
+        MuSiQue: loop is <span class="highlight">key differentiator</span><br>
+        35.0% EM with loop vs 14.8% without
+      </div>
+    </div>
+
+    <div class="glass result-card">
+      <div class="result-header">
+        <span class="result-name">T21: Decoder Anatomy</span>
+        <span class="result-badge badge-pass">PASS</span>
+      </div>
+      <div class="result-metrics">
+        Probe accuracy: <span class="val">100%</span> all 32 layers<br>
+        CKA swap ratio: <span class="val">7.9x</span><br>
+        CKA gradient across layers<br>
+        <span class="highlight">Domain signal permeates entire decoder</span>
+      </div>
+    </div>
+
+    <div class="glass result-card">
+      <div class="result-header">
+        <span class="result-name">T22: Encoder v2</span>
+        <span class="result-badge badge-pass">GO</span>
+      </div>
+      <div class="result-metrics">
+        Contrastive silhouette: <span class="val">0.583</span><br>
+        Baseline silhouette: <span class="val">0.445</span><br>
+        Improvement: <span class="highlight">+31%</span><br>
+        Encoder structure is learnable
+      </div>
+    </div>
+
+    <div class="glass result-card">
+      <div class="result-header">
+        <span class="result-name">Spectral Analysis</span>
+        <span class="result-badge badge-fail">REFUTED</span>
+      </div>
+      <div class="result-metrics">
+        Seed variance: <span class="val">0.212</span><br>
+        Domain spread: <span class="val">0.07</span><br>
+        <span class="highlight">Seed variance &gt; domain spread</span><br>
+        Spectral gap [0.68-0.75] is construction artifact
+      </div>
+    </div>
+
+    <div class="glass result-card">
+      <div class="result-header">
+        <span class="result-name">WTM Analysis</span>
+        <span class="result-badge badge-warn">FORMAT</span>
+      </div>
+      <div class="result-metrics">
+        Finding: <span class="highlight">FORMAT not STRUCTURE</span><br>
+        Z-score: no domain &gt; Z=2<br>
+        Uppercase &rho; = <span class="val">-1.000</span><br>
+        WTM density tracks text formatting
+      </div>
+    </div>
+
+    <div class="glass result-card">
+      <div class="result-header">
+        <span class="result-name">Composition</span>
+        <span class="result-badge badge-pass">15/15</span>
+      </div>
+      <div class="result-metrics">
+        All domain pairs verified<br>
+        Superadditivity: <span class="val">1.80x</span><br>
+        <span class="highlight" style="color:var(--p1)">Loop x MUX unstable</span><br>
+        2.5% contractive, diverges at scale
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- Delegation Threads -->
+<section id="threads" class="container">
+  <h2 class="section-title">Delegation Thread Viewer</h2>
+  <div class="threads">
+
+    <div class="glass thread-card">
+      <div class="thread-id">THR-94244</div>
+      <div class="thread-meta">38.8s &middot; 4,410 tokens &middot; SUCCESS</div>
+      <div class="thread-timeline">
+        <div class="thread-node" style="background:rgba(255,215,0,0.1);border-color:rgba(255,215,0,0.3);color:var(--p0)">agent-zero</div>
+        <div class="thread-arrow">&rarr;</div>
+        <div class="thread-node" style="background:rgba(255,140,0,0.1);border-color:rgba(255,140,0,0.3);color:var(--gs)">sheaf-theorist</div>
+        <div class="thread-arrow">&rarr;</div>
+        <div class="thread-node" style="background:rgba(68,187,68,0.1);border-color:rgba(68,187,68,0.3);color:var(--p4)">synthesis</div>
+      </div>
+      <div class="thread-result">Sheaf consistency analysis delegated and synthesized. Adapter specificity v2 gate criteria formalized. Geometric mean 108.6 returned.</div>
+    </div>
+
+    <div class="glass thread-card">
+      <div class="thread-id">THR-94350</div>
+      <div class="thread-meta">12.1s &middot; 1,203 tokens &middot; FAILED</div>
+      <div class="thread-timeline">
+        <div class="thread-node" style="background:rgba(255,215,0,0.1);border-color:rgba(255,215,0,0.3);color:var(--p0)">agent-zero</div>
+        <div class="thread-arrow">&rarr;</div>
+        <div class="thread-node failed" style="color:var(--p1)">wtm-analyst</div>
+      </div>
+      <div class="thread-result" style="border-left-color:rgba(255,68,68,0.4)">Multi-delegate bug: wtm-analyst attempted parallel sub-delegation which is not supported. Thread terminated. Bug logged to Error KB entry #7.</div>
+    </div>
+
+    <div class="glass thread-card">
+      <div class="thread-id">THR-97513</div>
+      <div class="thread-meta">47.4s &middot; 5,297 tokens &middot; SUCCESS</div>
+      <div class="thread-timeline">
+        <div class="thread-node" style="background:rgba(255,215,0,0.1);border-color:rgba(255,215,0,0.3);color:var(--p0)">agent-zero</div>
+        <div class="thread-arrow">&rarr;</div>
+        <div class="thread-node" style="background:rgba(255,140,0,0.1);border-color:rgba(255,140,0,0.3);color:var(--gs)">decoder-strategist</div>
+        <div class="thread-arrow">&rarr;</div>
+        <div class="thread-node" style="background:rgba(68,187,68,0.1);border-color:rgba(68,187,68,0.3);color:var(--p4)">synthesis</div>
+      </div>
+      <div class="thread-result">Decoder anatomy strategy: probe all 32 layers, CKA swap test, gradient analysis. Led to T21 experiment design with 100% probe result.</div>
+    </div>
+
+  </div>
+</section>
+
+<!-- Budget & Infrastructure -->
+<section id="budget" class="container">
+  <h2 class="section-title">Budget &amp; Infrastructure</h2>
+  <div class="budget-grid">
+    <div class="glass budget-card">
+      <div class="budget-val" style="color:var(--p0)">$57.57</div>
+      <div class="budget-label">Total GPU Spend</div>
+      <div class="budget-bar"><div class="budget-fill" style="width:58%;background:var(--p0)"></div></div>
+    </div>
+    <div class="glass budget-card">
+      <div class="budget-val" style="color:var(--p2)">16</div>
+      <div class="budget-label">Trained Adapters</div>
+      <div class="budget-bar"><div class="budget-fill" style="width:100%;background:var(--p2)"></div></div>
+    </div>
+    <div class="glass budget-card">
+      <div class="budget-val" style="color:var(--p3)">12</div>
+      <div class="budget-label">Cached Hidden States</div>
+      <div class="budget-bar"><div class="budget-fill" style="width:75%;background:var(--p3)"></div></div>
+    </div>
+    <div class="glass budget-card">
+      <div class="budget-val" style="color:var(--p5)">16</div>
+      <div class="budget-label">Domain Datasets</div>
+      <div class="budget-bar"><div class="budget-fill" style="width:100%;background:var(--p5)"></div></div>
+    </div>
+    <div class="glass budget-card">
+      <div class="budget-val" style="color:var(--p0)">75</div>
+      <div class="budget-label">Agents Operational</div>
+      <div class="budget-bar"><div class="budget-fill" style="width:100%;background:var(--p0)"></div></div>
+    </div>
+    <div class="glass budget-card">
+      <div class="budget-val" style="color:var(--p4)">87<span style="font-size:1rem">/100</span></div>
+      <div class="budget-label">Daemon Health</div>
+      <div class="budget-bar"><div class="budget-fill" style="width:87%;background:var(--p4)"></div></div>
+    </div>
+    <div class="glass budget-card">
+      <div class="budget-val" style="color:var(--p1)">12</div>
+      <div class="budget-label">Error KB Entries</div>
+      <div class="budget-bar"><div class="budget-fill" style="width:40%;background:var(--p1)"></div></div>
+    </div>
+    <div class="glass budget-card">
+      <div class="budget-val" style="color:var(--p3)">7</div>
+      <div class="budget-label">Lessons Learned</div>
+      <div class="budget-bar"><div class="budget-fill" style="width:58%;background:var(--p3)"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Ticker -->
+<section class="container">
+  <h2 class="section-title">Key Findings</h2>
+</section>
+<div class="ticker-wrap">
+  <div class="ticker" id="ticker">
+    <span class="ticker-item"><span class="icon" style="color:var(--p1)">&#9679;</span> Spectral gap [0.68-0.75] is a construction artifact &mdash; seed variance 0.212 > domain spread 0.07</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p5)">&#9679;</span> WTM density perfectly correlates with uppercase_fraction (&rho;=-1.000)</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p0)">&#9679;</span> Loop x Multiplexer is UNSTABLE (2.5% contractive, diverges)</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p4)">&#9679;</span> Encoder v2 contrastive: silhouette 0.583 beats base 0.445 by 31%</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p3)">&#9679;</span> T21: 100% probe accuracy at ALL 32 decoder layers</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p2)">&#9679;</span> MuSiQue gauge EM: 11.6% &rarr; 35.0% (3x improvement) after loop fix</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--gs)">&#9679;</span> 5/5 AQL decoding accuracy &ge;95% across all domains</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p1)">&#9679;</span> Superadditivity 1.80x confirmed across 15/15 domain pairs</span>
+    <!-- Duplicate for seamless loop -->
+    <span class="ticker-item"><span class="icon" style="color:var(--p1)">&#9679;</span> Spectral gap [0.68-0.75] is a construction artifact &mdash; seed variance 0.212 > domain spread 0.07</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p5)">&#9679;</span> WTM density perfectly correlates with uppercase_fraction (&rho;=-1.000)</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p0)">&#9679;</span> Loop x Multiplexer is UNSTABLE (2.5% contractive, diverges)</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p4)">&#9679;</span> Encoder v2 contrastive: silhouette 0.583 beats base 0.445 by 31%</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p3)">&#9679;</span> T21: 100% probe accuracy at ALL 32 decoder layers</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p2)">&#9679;</span> MuSiQue gauge EM: 11.6% &rarr; 35.0% (3x improvement) after loop fix</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--gs)">&#9679;</span> 5/5 AQL decoding accuracy &ge;95% across all domains</span>
+    <span class="ticker-item"><span class="icon" style="color:var(--p1)">&#9679;</span> Superadditivity 1.80x confirmed across 15/15 domain pairs</span>
+  </div>
+</div>
+
+<footer style="text-align:center;padding:40px 20px;color:var(--dim);font-size:0.75rem">
+  GAUGE Research Dashboard &middot; Refleqt-Math &middot; 75 agents, 4 stages, $57.57 total spend<br>
+  <span style="opacity:0.5">Last updated: 2026-03-21</span>
+</footer>
+
+<script>
+// ===== NAV HIGHLIGHT =====
+(function(){
+  const sections = document.querySelectorAll('section[id]');
+  const navLinks = document.querySelectorAll('.nav a');
+  function onScroll(){
+    let current = '';
+    sections.forEach(s=>{
+      if(window.scrollY >= s.offsetTop - 100) current = s.id;
+    });
+    navLinks.forEach(a=>{
+      a.classList.toggle('active', a.getAttribute('href') === '#'+current);
+    });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+})();
+
+// ===== AGENT GRAPH (Canvas) =====
+(function(){
+  const canvas = document.getElementById('agent-canvas');
+  const ctx = canvas.getContext('2d');
+  const tooltip = document.getElementById('tooltip');
+  const dpr = window.devicePixelRatio || 1;
+
+  function resize(){
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+
+  const colors = {
+    p0:'#FFD700', p1:'#FF4444', p2:'#4488FF', p3:'#00CED1', p4:'#44BB44', p5:'#BB44FF', gs:'#FF8C00'
+  };
+
+  // Agent data
+  const agents = [
+    // P0
+    {id:'agent-zero',name:'Agent Zero',pillar:'p0',role:'Central orchestrator'},
+    {id:'pulse-controller',name:'Pulse Controller',pillar:'p0',role:'Heartbeat & scheduling'},
+    {id:'interrogator',name:'Interrogator',pillar:'p0',role:'Challenge & verify claims'},
+    // P1
+    {id:'logician',name:'Logician',pillar:'p1',role:'Core proof logic'},
+    {id:'logician-planner',name:'Logician Planner',pillar:'p1',role:'Proof strategy'},
+    {id:'logician-sn',name:'Logician S_n',pillar:'p1',role:'Symmetric group logic'},
+    {id:'logician-kg',name:'Logician KG',pillar:'p1',role:'Knowledge graph logic'},
+    {id:'logician-mol',name:'Logician Mol',pillar:'p1',role:'Molecular logic'},
+    {id:'logician-sql',name:'Logician SQL',pillar:'p1',role:'SQL domain logic'},
+    {id:'logician-dl',name:'Logician DL',pillar:'p1',role:'Description logic'},
+    {id:'ltta',name:'LTTA',pillar:'p1',role:'Long-term theory analysis'},
+    {id:'ltta-sn',name:'LTTA S_n',pillar:'p1',role:'S_n theory tracking'},
+    {id:'ltta-kg',name:'LTTA KG',pillar:'p1',role:'KG theory tracking'},
+    {id:'ltta-mol',name:'LTTA Mol',pillar:'p1',role:'Molecular theory tracking'},
+    {id:'ltta-sql',name:'LTTA SQL',pillar:'p1',role:'SQL theory tracking'},
+    {id:'ltta-dl',name:'LTTA DL',pillar:'p1',role:'DL theory tracking'},
+    {id:'proposal-agent',name:'Proposal Agent',pillar:'p1',role:'Experiment proposals'},
+    {id:'feedback-loop',name:'Feedback Loop',pillar:'p1',role:'Theory-experiment feedback'},
+    // P2
+    {id:'squad-lead',name:'Squad Lead',pillar:'p2',role:'Execution coordination'},
+    {id:'test-runner',name:'Test Runner',pillar:'p2',role:'Run experiments'},
+    {id:'dev-optimizer',name:'Dev Optimizer',pillar:'p2',role:'Code optimization'},
+    {id:'compliance-checker',name:'Compliance Checker',pillar:'p2',role:'Standards compliance'},
+    {id:'exp-sn',name:'Experimentalist S_n',pillar:'p2',role:'S_n experiments'},
+    {id:'exp-kg',name:'Experimentalist KG',pillar:'p2',role:'KG experiments'},
+    {id:'exp-mol',name:'Experimentalist Mol',pillar:'p2',role:'Molecular experiments'},
+    {id:'exp-sql',name:'Experimentalist SQL',pillar:'p2',role:'SQL experiments'},
+    {id:'exp-dl',name:'Experimentalist DL',pillar:'p2',role:'DL experiments'},
+    // P3
+    {id:'pipeline-runner',name:'Pipeline Runner',pillar:'p3',role:'CI/CD orchestration'},
+    {id:'safety-gate',name:'Safety Gate',pillar:'p3',role:'Safety checks'},
+    {id:'pod-manager',name:'Pod Manager',pillar:'p3',role:'RunPod lifecycle'},
+    {id:'env-manager',name:'Env Manager',pillar:'p3',role:'Environment setup'},
+    {id:'health-monitor',name:'Health Monitor',pillar:'p3',role:'System health'},
+    {id:'debugger',name:'Debugger',pillar:'p3',role:'Error diagnosis'},
+    {id:'error-logger',name:'Error Logger',pillar:'p3',role:'Error tracking'},
+    {id:'log-synthesizer',name:'Log Synthesizer',pillar:'p3',role:'Log analysis'},
+    {id:'notification-hub',name:'Notification Hub',pillar:'p3',role:'Alert routing'},
+    {id:'micro-injector',name:'Micro Injector',pillar:'p3',role:'Hot-patch injection'},
+    {id:'compliance-auditor',name:'Compliance Auditor',pillar:'p3',role:'Audit trail'},
+    {id:'tools-mapper',name:'Tools Mapper',pillar:'p3',role:'Tool discovery'},
+    {id:'lessons-learned',name:'Lessons Learned',pillar:'p3',role:'Knowledge capture'},
+    // P4
+    {id:'application-lead',name:'Application Lead',pillar:'p4',role:'App coordination'},
+    {id:'benchmark-runner',name:'Benchmark Runner',pillar:'p4',role:'Benchmark execution'},
+    {id:'paper-drafter',name:'Paper Drafter',pillar:'p4',role:'Paper writing'},
+    {id:'presentation-builder',name:'Presentation Builder',pillar:'p4',role:'Slide creation'},
+    // P5
+    {id:'services-lead',name:'Services Lead',pillar:'p5',role:'Services coordination'},
+    {id:'research-writer',name:'Research Writer',pillar:'p5',role:'Research writing'},
+    {id:'blog-writer',name:'Blog Writer',pillar:'p5',role:'Blog content'},
+    {id:'citation-manager',name:'Citation Manager',pillar:'p5',role:'Reference management'},
+    {id:'corpus-extractor',name:'Corpus Extractor',pillar:'p5',role:'Data extraction'},
+    {id:'diagram-creator',name:'Diagram Creator',pillar:'p5',role:'Visual diagrams'},
+    {id:'epistemic-developer',name:'Epistemic Developer',pillar:'p5',role:'Knowledge dev'},
+    {id:'epistemic-synthesizer',name:'Epistemic Synthesizer',pillar:'p5',role:'Knowledge synthesis'},
+    {id:'figure-exporter',name:'Figure Exporter',pillar:'p5',role:'Figure generation'},
+    {id:'format-linter',name:'Format Linter',pillar:'p5',role:'Format validation'},
+    {id:'graph-plotter',name:'Graph Plotter',pillar:'p5',role:'Data visualization'},
+    {id:'link-validator',name:'Link Validator',pillar:'p5',role:'Link checking'},
+    {id:'obsidian-updater',name:'Obsidian Updater',pillar:'p5',role:'Vault sync'},
+    {id:'proofreader',name:'Proofreader',pillar:'p5',role:'Text proofreading'},
+    {id:'slide-designer',name:'Slide Designer',pillar:'p5',role:'Slide design'},
+    {id:'source-scout',name:'Source Scout',pillar:'p5',role:'Source discovery'},
+    {id:'syntax-checker',name:'Syntax Checker',pillar:'p5',role:'Syntax validation'},
+    {id:'version-checker',name:'Version Checker',pillar:'p5',role:'Version tracking'},
+    {id:'web-researcher',name:'Web Researcher',pillar:'p5',role:'Web research'},
+    // GAUGE Specialists
+    {id:'aql-architect',name:'AQL Architect',pillar:'gs',role:'AQL metric design'},
+    {id:'sheaf-theorist',name:'Sheaf Theorist',pillar:'gs',role:'Sheaf cohomology'},
+    {id:'composition-theorist',name:'Composition Theorist',pillar:'gs',role:'Compositionality proofs'},
+    {id:'decoder-strategist',name:'Decoder Strategist',pillar:'gs',role:'Decoder analysis'},
+    {id:'wtm-analyst',name:'WTM Analyst',pillar:'gs',role:'Wormhole tracking'},
+    {id:'singularity-hunter',name:'Singularity Hunter',pillar:'gs',role:'Attention singularities'},
+    {id:'benchmark-strategist',name:'Benchmark Strategist',pillar:'gs',role:'Benchmark design'},
+    {id:'devils-advocate',name:'Devil\'s Advocate',pillar:'gs',role:'Challenge findings'},
+    {id:'epistemic-arbiter',name:'Epistemic Arbiter',pillar:'gs',role:'Truth arbitration'},
+    {id:'scale-theorist',name:'Scale Theorist',pillar:'gs',role:'Scaling analysis'},
+    {id:'security-architect',name:'Security Architect',pillar:'gs',role:'Security review'},
+    {id:'wryko-moderator',name:'Wryko Moderator',pillar:'gs',role:'Discussion moderation'}
+  ];
+
+  // Edges (delegation links)
+  const edges = [
+    // P0 -> pillar leads
+    ['agent-zero','pulse-controller'],['agent-zero','interrogator'],
+    ['agent-zero','logician'],['agent-zero','squad-lead'],['agent-zero','pipeline-runner'],
+    ['agent-zero','application-lead'],['agent-zero','services-lead'],
+    // P0 -> GAUGE specialists
+    ['agent-zero','sheaf-theorist'],['agent-zero','decoder-strategist'],
+    ['agent-zero','wtm-analyst'],['agent-zero','aql-architect'],
+    ['agent-zero','composition-theorist'],['agent-zero','devils-advocate'],
+    ['agent-zero','epistemic-arbiter'],
+    // P1 internal
+    ['logician','logician-planner'],['logician','logician-sn'],['logician','logician-kg'],
+    ['logician','logician-mol'],['logician','logician-sql'],['logician','logician-dl'],
+    ['logician','ltta'],['logician','proposal-agent'],['logician','feedback-loop'],
+    ['ltta','ltta-sn'],['ltta','ltta-kg'],['ltta','ltta-mol'],['ltta','ltta-sql'],['ltta','ltta-dl'],
+    // P2 internal
+    ['squad-lead','test-runner'],['squad-lead','dev-optimizer'],['squad-lead','compliance-checker'],
+    ['squad-lead','exp-sn'],['squad-lead','exp-kg'],['squad-lead','exp-mol'],
+    ['squad-lead','exp-sql'],['squad-lead','exp-dl'],
+    // P3 internal
+    ['pipeline-runner','safety-gate'],['pipeline-runner','pod-manager'],['pipeline-runner','env-manager'],
+    ['pipeline-runner','health-monitor'],['pipeline-runner','debugger'],['pipeline-runner','error-logger'],
+    ['pipeline-runner','log-synthesizer'],['pipeline-runner','notification-hub'],
+    ['pipeline-runner','micro-injector'],['pipeline-runner','compliance-auditor'],
+    ['pipeline-runner','tools-mapper'],['pipeline-runner','lessons-learned'],
+    // P4 internal
+    ['application-lead','benchmark-runner'],['application-lead','paper-drafter'],
+    ['application-lead','presentation-builder'],
+    // P5 internal
+    ['services-lead','research-writer'],['services-lead','blog-writer'],['services-lead','citation-manager'],
+    ['services-lead','corpus-extractor'],['services-lead','diagram-creator'],
+    ['services-lead','epistemic-developer'],['services-lead','epistemic-synthesizer'],
+    ['services-lead','figure-exporter'],['services-lead','format-linter'],
+    ['services-lead','graph-plotter'],['services-lead','link-validator'],
+    ['services-lead','obsidian-updater'],['services-lead','proofreader'],
+    ['services-lead','slide-designer'],['services-lead','source-scout'],
+    ['services-lead','syntax-checker'],['services-lead','version-checker'],
+    ['services-lead','web-researcher'],
+    // GAUGE internal
+    ['sheaf-theorist','singularity-hunter'],['sheaf-theorist','scale-theorist'],
+    ['benchmark-strategist','security-architect'],['benchmark-strategist','wryko-moderator'],
+  ];
+
+  // Layout: cluster by pillar
+  const W = ()=> canvas.getBoundingClientRect().width;
+  const H = ()=> canvas.getBoundingClientRect().height;
+
+  // Assign positions using force-directed-like layout
+  const pillarCenters = {
+    p0:{x:0.5,y:0.12},
+    p1:{x:0.15,y:0.38},
+    p2:{x:0.38,y:0.55},
+    p3:{x:0.62,y:0.55},
+    p5:{x:0.85,y:0.38},
+    p4:{x:0.5,y:0.88},
+    gs:{x:0.5,y:0.55}
+  };
+
+  // Give each agent x,y based on cluster with jitter
+  let nodeMap = {};
+  let pillarNodes = {};
+  agents.forEach(a=>{
+    if(!pillarNodes[a.pillar]) pillarNodes[a.pillar]=[];
+    pillarNodes[a.pillar].push(a);
+  });
+
+  function layoutNodes(){
+    const w = W(), h = H();
+    Object.keys(pillarNodes).forEach(p=>{
+      const nodes = pillarNodes[p];
+      const cx = pillarCenters[p].x * w;
+      const cy = pillarCenters[p].y * h;
+      const n = nodes.length;
+      const radius = Math.min(w,h) * (p==='p0'?0.04 : p==='gs'?0.12 : n > 10 ? 0.14 : 0.09);
+      nodes.forEach((a,i)=>{
+        const angle = (2*Math.PI*i/n) - Math.PI/2;
+        // Lead agents at center
+        const isLead = (i===0 && n > 2);
+        const r = isLead ? 0 : radius;
+        a.x = cx + r * Math.cos(angle);
+        a.y = cy + r * Math.sin(angle);
+        a.radius = isLead ? (p==='p0' && i===0 ? 10 : 7) : 5;
+        nodeMap[a.id] = a;
+      });
+    });
+  }
+
+  let hoveredNode = null;
+  let animT = 0;
+
+  function draw(){
+    const w = W(), h = H();
+    ctx.clearRect(0,0,w,h);
+    animT += 0.015;
+
+    // Draw edges
+    edges.forEach(([from,to])=>{
+      const a = nodeMap[from], b = nodeMap[to];
+      if(!a||!b) return;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      const isHovered = (hoveredNode && (hoveredNode.id===from || hoveredNode.id===to));
+      ctx.strokeStyle = isHovered ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = isHovered ? 1.5 : 0.5;
+      ctx.stroke();
+
+      // Animated dot on edge (only for agent-zero connections)
+      if(from === 'agent-zero'){
+        const t = ((animT * 0.5 + edges.indexOf(arguments[0])*0.1) % 1);
+        // Use arguments workaround - compute index differently
+      }
+    });
+
+    // Animated flow dots on P0 edges
+    edges.forEach(([from,to],idx)=>{
+      if(from !== 'agent-zero') return;
+      const a = nodeMap[from], b = nodeMap[to];
+      if(!a||!b) return;
+      const t = ((animT * 0.3 + idx * 0.07) % 1);
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const px = a.x + dx*t, py = a.y + dy*t;
+      ctx.beginPath();
+      ctx.arc(px, py, 1.5, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(255,215,0,'+((1-t)*0.6)+')';
+      ctx.fill();
+    });
+
+    // Draw nodes
+    agents.forEach(a=>{
+      const c = colors[a.pillar];
+      const isHovered = (hoveredNode && hoveredNode.id === a.id);
+      const isConnected = hoveredNode && edges.some(([f,t])=>(f===hoveredNode.id&&t===a.id)||(t===hoveredNode.id&&f===a.id));
+
+      // Glow
+      if(isHovered || a.id === 'agent-zero'){
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.radius + 6, 0, Math.PI*2);
+        const g = ctx.createRadialGradient(a.x,a.y,a.radius,a.x,a.y,a.radius+6);
+        g.addColorStop(0, c+'44');
+        g.addColorStop(1, c+'00');
+        ctx.fillStyle = g;
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, a.radius, 0, Math.PI*2);
+      const alpha = (hoveredNode && !isHovered && !isConnected) ? '44' : 'FF';
+      ctx.fillStyle = c + alpha;
+      ctx.fill();
+
+      // Label for leads and hovered
+      if(a.radius >= 7 || isHovered){
+        ctx.font = (isHovered?'bold ':'')+'10px Inter,system-ui,sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,'+(isHovered?0.9:0.6)+')';
+        ctx.textAlign = 'center';
+        ctx.fillText(a.name, a.x, a.y - a.radius - 6);
+      }
+    });
+
+    // Pillar labels
+    Object.keys(pillarCenters).forEach(p=>{
+      const cx = pillarCenters[p].x * w;
+      const cy = pillarCenters[p].y * h;
+      const labels = {p0:'P0: Governance',p1:'P1: Theory',p2:'P2: Execution',p3:'P3: Infrastructure',p4:'P4: Application',p5:'P5: Services',gs:'GAUGE Specialists'};
+      const offY = p==='p4' ? 55 : -((pillarNodes[p]||[]).length > 10 ? 0.16 : 0.11) * Math.min(w,h) - 14;
+      ctx.font = '600 11px Inter,system-ui,sans-serif';
+      ctx.fillStyle = colors[p] + '88';
+      ctx.textAlign = 'center';
+      ctx.fillText(labels[p], cx, cy + offY);
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  // Hit test
+  function getNodeAt(mx, my){
+    for(let i=agents.length-1;i>=0;i--){
+      const a = agents[i];
+      const dx = mx - a.x, dy = my - a.y;
+      if(dx*dx+dy*dy < (a.radius+4)*(a.radius+4)) return a;
+    }
+    return null;
+  }
+
+  canvas.addEventListener('mousemove', e=>{
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const node = getNodeAt(mx, my);
+    hoveredNode = node;
+    canvas.style.cursor = node ? 'pointer' : 'grab';
+    if(node){
+      tooltip.style.display = 'block';
+      tooltip.style.left = (e.clientX + 14) + 'px';
+      tooltip.style.top = (e.clientY - 10) + 'px';
+      tooltip.innerHTML = '<div class="tt-name" style="color:'+colors[node.pillar]+'">'+node.name+'</div><div class="tt-pillar">'+node.role+'</div>';
+    } else {
+      tooltip.style.display = 'none';
+    }
+  });
+
+  canvas.addEventListener('mouseleave', ()=>{
+    hoveredNode = null;
+    tooltip.style.display = 'none';
+  });
+
+  // Touch support
+  canvas.addEventListener('touchstart', e=>{
+    const t = e.touches[0];
+    const rect = canvas.getBoundingClientRect();
+    const mx = t.clientX - rect.left, my = t.clientY - rect.top;
+    const node = getNodeAt(mx, my);
+    if(node){
+      hoveredNode = node;
+      tooltip.style.display = 'block';
+      tooltip.style.left = (t.clientX + 14) + 'px';
+      tooltip.style.top = (t.clientY - 40) + 'px';
+      tooltip.innerHTML = '<div class="tt-name" style="color:'+colors[node.pillar]+'">'+node.name+'</div><div class="tt-pillar">'+node.role+'</div>';
+    }
+  },{passive:true});
+
+  canvas.addEventListener('touchend', ()=>{
+    hoveredNode = null;
+    tooltip.style.display = 'none';
+  },{passive:true});
+
+  function init(){
+    resize();
+    layoutNodes();
+    draw();
+  }
+
+  window.addEventListener('resize', ()=>{resize(); layoutNodes();});
+  init();
+})();
+
+// ===== INTERSECTION OBSERVER FOR FADE-IN =====
+(function(){
+  const style = document.createElement('style');
+  style.textContent = '.fade-in{opacity:0;transform:translateY(20px);transition:opacity .6s,transform .6s}.fade-in.visible{opacity:1;transform:translateY(0)}';
+  document.head.appendChild(style);
+  document.querySelectorAll('.glass, .section-title').forEach(el=>el.classList.add('fade-in'));
+  const obs = new IntersectionObserver(entries=>{
+    entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');obs.unobserve(e.target);}});
+  },{threshold:0.1});
+  document.querySelectorAll('.fade-in').forEach(el=>obs.observe(el));
+})();
+</script>
+</body>
+</html>

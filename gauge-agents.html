@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAUGE Agent System — 75 Agents, 7 Pillars</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a1a;--card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.08);
+  --text:#e0e0e0;--dim:#888;
+  --p0:#FFD700;--p1:#FF4444;--p2:#4488FF;--p3:#00CED1;--p4:#44BB44;--p5:#BB44FF;--gs:#FF8C00;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Helvetica Neue',system-ui,-apple-system,sans-serif;line-height:1.6;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse 900px 600px at 30% 20%,rgba(255,215,0,0.03),transparent),
+  radial-gradient(ellipse 700px 800px at 70% 60%,rgba(68,136,255,0.03),transparent),
+  radial-gradient(ellipse 600px 500px at 50% 80%,rgba(187,68,255,0.02),transparent)}
+a{color:inherit;text-decoration:none}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.15);border-radius:3px}
+
+.glass{background:var(--card);border:1px solid var(--border);border-radius:16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:all .3s}
+.glass:hover{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.15)}
+.container{max-width:1600px;margin:0 auto;padding:24px 20px;position:relative;z-index:1}
+section{margin-bottom:48px}
+.section-title{font-size:1.5rem;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.section-title::before{content:'';display:inline-block;width:4px;height:24px;border-radius:2px;background:linear-gradient(180deg,var(--p0),var(--p2))}
+
+/* Nav */
+.nav{position:fixed;top:0;left:0;right:0;z-index:200;padding:12px 24px;display:flex;gap:16px;justify-content:center;align-items:center;background:rgba(10,10,26,0.9);backdrop-filter:blur(16px);border-bottom:1px solid var(--border)}
+.nav a{font-size:0.75rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;padding:6px 14px;border-radius:99px;transition:all .2s}
+.nav a:hover,.nav a.active{color:var(--text);background:rgba(255,255,255,0.08)}
+.nav .brand{font-weight:700;color:var(--p0);font-size:0.85rem;letter-spacing:2px;margin-right:12px}
+.spacer-nav{height:56px}
+
+/* Header */
+.header{text-align:center;padding:48px 20px 24px}
+.header h1{font-size:2.8rem;font-weight:800;background:linear-gradient(135deg,var(--p0),var(--p1),var(--p2),var(--p3),var(--p4),var(--p5));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:8px}
+.header .subtitle{color:var(--dim);font-size:1.15rem;margin-bottom:16px}
+.header .tagline{font-size:0.9rem;color:rgba(255,255,255,0.4);max-width:700px;margin:0 auto}
+
+/* Stats */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:24px auto 0;max-width:900px}
+.stat-card{text-align:center;padding:14px 10px}
+.stat-val{font-size:1.7rem;font-weight:800}
+.stat-label{font-size:0.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+
+/* ===== AGENT GRAPH ===== */
+.graph-wrap{position:relative;width:100%;margin:0 auto}
+#agentSvg{width:100%;height:80vh;min-height:600px;border-radius:16px;background:rgba(0,0,0,0.25);border:1px solid var(--border);display:block}
+.graph-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px;justify-content:center}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--dim);cursor:pointer;padding:4px 10px;border-radius:99px;transition:all .2s}
+.legend-item:hover{background:rgba(255,255,255,0.06)}
+.legend-item.active{background:rgba(255,255,255,0.1)}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+/* Side panel */
+.side-panel{position:fixed;top:56px;right:0;width:380px;height:calc(100vh - 56px);background:rgba(10,10,26,0.95);backdrop-filter:blur(20px);border-left:1px solid var(--border);z-index:150;transform:translateX(100%);transition:transform .35s cubic-bezier(.4,0,.2,1);overflow-y:auto;padding:0}
+.side-panel.open{transform:translateX(0)}
+.side-panel-close{position:absolute;top:12px;right:12px;width:32px;height:32px;border:1px solid var(--border);background:rgba(255,255,255,0.05);color:var(--dim);border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;transition:all .2s}
+.side-panel-close:hover{background:rgba(255,255,255,0.1);color:var(--text)}
+.sp-header{padding:24px;border-bottom:1px solid var(--border)}
+.sp-name{font-size:1.3rem;font-weight:700;margin-bottom:4px}
+.sp-pillar{font-size:0.8rem;padding:3px 10px;border-radius:99px;display:inline-block;margin-bottom:8px}
+.sp-role{color:var(--dim);font-size:0.9rem}
+.sp-section{padding:16px 24px;border-bottom:1px solid var(--border)}
+.sp-section h4{font-size:0.7rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--dim);margin-bottom:8px}
+.sp-desc{font-size:0.85rem;line-height:1.7;color:rgba(255,255,255,0.7)}
+.sp-links{display:flex;flex-direction:column;gap:4px}
+.sp-link{font-size:0.85rem;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:8px}
+.sp-link:hover{background:rgba(255,255,255,0.08)}
+.sp-link .arrow{color:var(--dim);font-size:0.7rem}
+.sp-status{display:inline-block;padding:3px 10px;border-radius:99px;font-size:0.75rem;font-weight:600;background:rgba(68,187,68,0.15);color:#44BB44}
+
+/* ===== PIPELINE FLOWS ===== */
+.pipeline-grid{display:flex;flex-direction:column;gap:20px}
+.pipeline-card{padding:24px;overflow:hidden;position:relative}
+.pipeline-name{font-weight:700;font-size:1rem;margin-bottom:4px}
+.pipeline-desc{font-size:0.82rem;color:var(--dim);margin-bottom:16px}
+.pipeline-flow{display:flex;align-items:center;gap:0;flex-wrap:wrap;position:relative;padding:8px 0}
+.pf-node{padding:8px 14px;border-radius:10px;font-size:0.78rem;font-weight:600;white-space:nowrap;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.03);position:relative;cursor:default;transition:all .2s}
+.pf-node:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.25)}
+.pf-arrow{position:relative;width:40px;height:2px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.pf-arrow::before{content:'';position:absolute;top:50%;left:0;right:10px;height:2px;border-radius:1px;transform:translateY(-50%)}
+.pf-arrow::after{content:'';position:absolute;right:4px;top:50%;transform:translateY(-50%);border:5px solid transparent;border-left-width:6px}
+.pf-dot{position:absolute;width:6px;height:6px;border-radius:50%;top:50%;transform:translateY(-50%);animation:flowDot 2s linear infinite}
+@keyframes flowDot{0%{left:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:calc(100% - 6px);opacity:0}}
+
+/* Pipeline color themes */
+.pipe-convene .pf-arrow::before{background:rgba(255,215,0,0.3)}
+.pipe-convene .pf-arrow::after{border-left-color:rgba(255,215,0,0.5)}
+.pipe-convene .pf-dot{background:var(--p0)}
+.pipe-convene .pf-node{border-color:rgba(255,215,0,0.2)}
+
+.pipe-gauge .pf-arrow::before{background:rgba(255,140,0,0.3)}
+.pipe-gauge .pf-arrow::after{border-left-color:rgba(255,140,0,0.5)}
+.pipe-gauge .pf-dot{background:var(--gs)}
+.pipe-gauge .pf-node{border-color:rgba(255,140,0,0.2)}
+
+.pipe-gpu .pf-arrow::before{background:rgba(0,206,209,0.3)}
+.pipe-gpu .pf-arrow::after{border-left-color:rgba(0,206,209,0.5)}
+.pipe-gpu .pf-dot{background:var(--p3)}
+.pipe-gpu .pf-node{border-color:rgba(0,206,209,0.2)}
+
+.pipe-theory .pf-arrow::before{background:rgba(255,68,68,0.3)}
+.pipe-theory .pf-arrow::after{border-left-color:rgba(255,68,68,0.5)}
+.pipe-theory .pf-dot{background:var(--p1)}
+.pipe-theory .pf-node{border-color:rgba(255,68,68,0.2)}
+
+.pipe-services .pf-arrow::before{background:rgba(187,68,255,0.3)}
+.pipe-services .pf-arrow::after{border-left-color:rgba(187,68,255,0.5)}
+.pipe-services .pf-dot{background:var(--p5)}
+.pipe-services .pf-node{border-color:rgba(187,68,255,0.2)}
+
+/* ===== PILLAR CARDS ===== */
+.pillar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.pillar-card{padding:24px;position:relative;overflow:hidden}
+.pillar-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:16px 16px 0 0}
+.pillar-card[data-p="0"]::before{background:var(--p0)}
+.pillar-card[data-p="1"]::before{background:var(--p1)}
+.pillar-card[data-p="2"]::before{background:var(--p2)}
+.pillar-card[data-p="3"]::before{background:var(--p3)}
+.pillar-card[data-p="4"]::before{background:var(--p4)}
+.pillar-card[data-p="5"]::before{background:var(--p5)}
+.pillar-card[data-p="gs"]::before{background:var(--gs)}
+.pc-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.pc-name{font-weight:700;font-size:1.05rem}
+.pc-count{font-size:0.75rem;padding:3px 10px;border-radius:99px;font-weight:600}
+.pc-desc{font-size:0.85rem;color:var(--dim);margin-bottom:14px;font-style:italic}
+.pc-agents{display:flex;flex-direction:column;gap:3px}
+.pc-agent{font-size:0.8rem;display:flex;gap:8px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.03)}
+.pc-agent:last-child{border-bottom:none}
+.pc-agent-name{font-weight:600;min-width:140px;flex-shrink:0}
+.pc-agent-role{color:var(--dim)}
+
+/* ===== DELEGATION FLOWS ===== */
+.deleg-grid{display:flex;flex-direction:column;gap:20px}
+.deleg-card{padding:24px}
+.deleg-trigger{font-family:'SF Mono',Consolas,monospace;font-size:0.85rem;margin-bottom:6px}
+.deleg-desc{font-size:0.8rem;color:var(--dim);margin-bottom:16px}
+.deleg-chain{display:flex;align-items:center;gap:0;flex-wrap:wrap;padding:4px 0}
+.deleg-node{padding:7px 12px;border-radius:8px;font-size:0.75rem;font-weight:600;white-space:nowrap;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03)}
+.deleg-arr{color:var(--dim);font-size:0.9rem;padding:0 6px;flex-shrink:0}
+.deleg-label{font-size:0.7rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,0.3);margin-top:10px}
+
+/* Footer */
+footer{text-align:center;padding:40px 20px;color:var(--dim);font-size:0.75rem;position:relative;z-index:1}
+
+/* Responsive */
+@media(max-width:768px){
+  .header h1{font-size:1.8rem}
+  .stats-row{grid-template-columns:repeat(2,1fr)}
+  .pillar-grid{grid-template-columns:1fr}
+  .side-panel{width:100%}
+  .nav{gap:4px;padding:8px 10px}
+  .nav a{font-size:0.6rem;padding:4px 6px}
+  .container{padding:16px 12px}
+  #agentSvg{height:60vh;min-height:400px}
+  .pipeline-flow{gap:4px}
+  .pf-arrow{width:24px}
+}
+@media(max-width:480px){
+  .stats-row{grid-template-columns:1fr 1fr}
+  .pf-node{font-size:0.65rem;padding:5px 8px}
+}
+
+/* Fade in */
+.fade-in{opacity:0;transform:translateY(20px);transition:opacity .6s,transform .6s}
+.fade-in.visible{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <span class="brand">GAUGE</span>
+  <a href="gauge-dashboard.html">Home</a>
+  <a href="#graph" class="active">Agents</a>
+  <a href="#pipelines">Pipelines</a>
+  <a href="#pillars">Pillars</a>
+  <a href="#flows">Flows</a>
+  <a href="gauge-research.html">Research</a>
+</nav>
+<div class="spacer-nav"></div>
+
+<header class="header">
+  <h1>GAUGE Agent System</h1>
+  <p class="subtitle">75 Specialized Agents Across 7 Pillars</p>
+  <p class="tagline">The agentic workflow that runs mathematical proof verification, GPU experiments, theory development, and research publication — fully autonomous, fully accountable.</p>
+  <div class="container">
+    <div class="stats-row">
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p0)">75</div><div class="stat-label">Agents</div></div>
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p1)">7</div><div class="stat-label">Pillars</div></div>
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p2)">5</div><div class="stat-label">Pipelines</div></div>
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p3)">87</div><div class="stat-label">Delegation Edges</div></div>
+      <div class="glass stat-card"><div class="stat-val" style="color:var(--p5)">12</div><div class="stat-label">GAUGE Specialists</div></div>
+    </div>
+  </div>
+</header>
+
+<!-- ===== AGENT GRAPH ===== -->
+<section id="graph" class="container">
+  <h2 class="section-title">Interactive Agent Network</h2>
+  <p style="color:var(--dim);font-size:0.85rem;margin-bottom:16px">Click any agent to see details. Hover for role. Nodes are color-coded by pillar. Animated dots show delegation flow from Agent Zero.</p>
+  <div class="graph-wrap">
+    <svg id="agentSvg"></svg>
+    <div class="graph-legend" id="graphLegend"></div>
+  </div>
+</section>
+
+<!-- Side Panel -->
+<div class="side-panel" id="sidePanel">
+  <button class="side-panel-close" id="spClose">&times;</button>
+  <div class="sp-header" id="spHeader">
+    <div class="sp-name" id="spName">Agent Zero</div>
+    <div class="sp-pillar" id="spPillar">P0: Governance</div>
+    <div class="sp-role" id="spRole">Central orchestrator</div>
+  </div>
+  <div class="sp-section">
+    <h4>Status</h4>
+    <span class="sp-status" id="spStatus">OPERATIONAL</span>
+  </div>
+  <div class="sp-section">
+    <h4>Description</h4>
+    <div class="sp-desc" id="spDesc">The master governance agent...</div>
+  </div>
+  <div class="sp-section">
+    <h4>Reports To</h4>
+    <div class="sp-links" id="spReportsTo"></div>
+  </div>
+  <div class="sp-section">
+    <h4>Delegates To</h4>
+    <div class="sp-links" id="spDelegatesTo"></div>
+  </div>
+</div>
+
+<!-- ===== EXECUTION PIPELINES ===== -->
+<section id="pipelines" class="container">
+  <h2 class="section-title">Execution Pipelines</h2>
+  <p style="color:var(--dim);font-size:0.85rem;margin-bottom:20px">Five core workflows that drive the system. Each pipeline shows the delegation chain from trigger to output. Animated dots represent task flow.</p>
+  <div class="pipeline-grid" id="pipelineGrid"></div>
+</section>
+
+<!-- ===== PILLAR CARDS ===== -->
+<section id="pillars" class="container">
+  <h2 class="section-title">Pillar Architecture</h2>
+  <p style="color:var(--dim);font-size:0.85rem;margin-bottom:20px">Each pillar owns a distinct responsibility domain. Every agent has one home pillar, one lead, and clear delegation lines. Click agent names for details.</p>
+  <div class="pillar-grid" id="pillarGrid"></div>
+</section>
+
+<!-- ===== DELEGATION FLOWS ===== -->
+<section id="flows" class="container">
+  <h2 class="section-title">Designed Delegation Flows</h2>
+  <p style="color:var(--dim);font-size:0.85rem;margin-bottom:20px">These are the designed multi-agent chains for common scenarios. Each shows the full delegation sequence from user intent to final output.</p>
+  <div class="deleg-grid" id="delegGrid"></div>
+</section>
+
+<footer>
+  GAUGE Agent System &middot; 75 agents, 7 pillars, 5 pipelines &middot; Refleqt-Math<br>
+  <span style="opacity:0.5">Last updated: 2026-03-21</span>
+</footer>
+
+<script>
+// ============================================================
+//  DATA: 75 AGENTS
+// ============================================================
+const COLORS = {p0:'#FFD700',p1:'#FF4444',p2:'#4488FF',p3:'#00CED1',p4:'#44BB44',p5:'#BB44FF',gs:'#FF8C00'};
+const PILLAR_NAMES = {
+  p0:'P0: Governance',p1:'P1: Theory',p2:'P2: Execution',
+  p3:'P3: Infrastructure',p4:'P4: Application',p5:'P5: Services',gs:'GAUGE Specialists'
+};
+const PILLAR_DESC = {
+  p0:'The brain. Agent Zero orchestrates everything. Pulse Controller manages task metabolism. Interrogator audits every delegation.',
+  p1:'Mathematical proof development and domain-specific reasoning. 5 logicians (one per domain), 5 long-term theory analysts, plus planning and feedback agents.',
+  p2:'Experiment design, code review, test running. Squad Lead coordinates 5 domain experimentalists plus optimization and compliance.',
+  p3:'GPU pods, monitoring, error handling, lessons learned. Pipeline Runner manages the full CI/CD lifecycle across RunPod infrastructure.',
+  p4:'Benchmarking, paper drafting, presentation building. Application Lead translates research results into publishable artifacts.',
+  p5:'Writing, visualization, citation, formatting. Services Lead coordinates 18 specialist utilities from proofreading to knowledge graph updates.',
+  gs:'The theory council: sheaf, AQL, composition, WTM, decoder, singularity, benchmark, scale, security specialists plus governance (moderator, advocate, arbiter).'
+};
+
+const AGENTS = [
+  // P0: Governance (3)
+  {id:'agent-zero',name:'Agent Zero',p:'p0',role:'Central orchestrator',desc:'The master governance agent and sole interface between user and the GAUGE system. Routes all tasks, manages context, enters meeting mode on /convene. Model: Opus.',reportsTo:['user'],delegatesTo:['pulse-controller','interrogator','logician','squad-lead','pipeline-runner','application-lead','services-lead','wryko-moderator']},
+  {id:'pulse-controller',name:'Pulse Controller',p:'p0',role:'Task metabolism engine',desc:'Autonomously derives, scores, queues, and feeds tasks to Agent Zero from 8 sources. Runs on 30-minute metabolism cycles. Triggers on session start, task completion, MoM approval, and error events.',reportsTo:['agent-zero'],delegatesTo:[]},
+  {id:'interrogator',name:'Interrogator',p:'p0',role:'Internal accountability enforcer',desc:'Persistent internal auditor that challenges every agent at every level. Catches agents that claim completion without evidence, silent failures, and unconsulted lesson stores. Adversarial by design.',reportsTo:['agent-zero'],delegatesTo:[]},
+
+  // P1: Theory (15)
+  {id:'logician',name:'Logician',p:'p1',role:'Core proof logic lead',desc:'Pillar 1 lead. Owns the mathematical proof programme across all domains. Coordinates domain logicians, LTTA analysts, and the proposal-feedback loop.',reportsTo:['agent-zero'],delegatesTo:['logician-planner','logician-sn','logician-kg','logician-mol','logician-sql','logician-dl','ltta','proposal-agent','feedback-loop']},
+  {id:'logician-planner',name:'Logician Planner',p:'p1',role:'Proof strategy planning',desc:'Plans proof strategies and sequences. Decides which lemmas to tackle first, identifies dependencies between proof stages, and schedules theory work.',reportsTo:['logician'],delegatesTo:[]},
+  {id:'logician-sn',name:'Logician S_n',p:'p1',role:'Symmetric group domain logic',desc:'Domain logician for symmetric group (S_n) algebra. Handles permutation representations, Cayley graphs, group action proofs, and S_n-specific AQL validation.',reportsTo:['logician'],delegatesTo:[]},
+  {id:'logician-kg',name:'Logician KG',p:'p1',role:'Knowledge graph domain logic',desc:'Domain logician for knowledge graphs. Handles triple stores, relation types, graph homomorphisms, and KG-specific algebraic structure proofs.',reportsTo:['logician'],delegatesTo:[]},
+  {id:'logician-mol',name:'Logician Mol',p:'p1',role:'Molecular domain logic',desc:'Domain logician for molecular structures (SMILES). Handles molecular graph isomorphisms, functional group algebra, and chemical domain proofs.',reportsTo:['logician'],delegatesTo:[]},
+  {id:'logician-sql',name:'Logician SQL',p:'p1',role:'SQL domain logic',desc:'Domain logician for text-to-SQL. Handles relational algebra, query equivalence proofs, schema normalization, and SQL-specific AQL validation.',reportsTo:['logician'],delegatesTo:[]},
+  {id:'logician-dl',name:'Logician DL',p:'p1',role:'Description logic domain',desc:'Domain logician for description logic. Handles TBox/ABox reasoning, concept subsumption, and DL-specific algebraic quantization proofs.',reportsTo:['logician'],delegatesTo:[]},
+  {id:'ltta',name:'LTTA',p:'p1',role:'Long-term theory analysis lead',desc:'Coordinates long-term theoretical tracking across all 5 domains. Monitors proof programme health, identifies stalled branches, and escalates blockers.',reportsTo:['logician'],delegatesTo:['ltta-sn','ltta-kg','ltta-mol','ltta-sql','ltta-dl']},
+  {id:'ltta-sn',name:'LTTA S_n',p:'p1',role:'S_n theory tracking',desc:'Tracks long-term theoretical progress for symmetric group domain. Maintains proof state, monitors convergence of S_n-specific experiments.',reportsTo:['ltta'],delegatesTo:[]},
+  {id:'ltta-kg',name:'LTTA KG',p:'p1',role:'KG theory tracking',desc:'Tracks long-term theoretical progress for knowledge graph domain. Monitors KG experiment-theory alignment and identifies gaps.',reportsTo:['ltta'],delegatesTo:[]},
+  {id:'ltta-mol',name:'LTTA Mol',p:'p1',role:'Molecular theory tracking',desc:'Tracks long-term theoretical progress for molecular domain. Monitors SMILES experiment results against molecular algebra predictions.',reportsTo:['ltta'],delegatesTo:[]},
+  {id:'ltta-sql',name:'LTTA SQL',p:'p1',role:'SQL theory tracking',desc:'Tracks long-term theoretical progress for SQL domain. Monitors text-to-SQL experiments and relational algebra proof convergence.',reportsTo:['ltta'],delegatesTo:[]},
+  {id:'ltta-dl',name:'LTTA DL',p:'p1',role:'DL theory tracking',desc:'Tracks long-term theoretical progress for description logic domain. Monitors DL reasoning experiments and ontology proof status.',reportsTo:['ltta'],delegatesTo:[]},
+  {id:'proposal-agent',name:'Proposal Agent',p:'p1',role:'Experiment proposals',desc:'Generates formal experiment proposals based on theory gaps. Each proposal includes hypothesis, method, success criteria, GPU estimate, and risk assessment.',reportsTo:['logician'],delegatesTo:[]},
+  {id:'feedback-loop',name:'Feedback Loop',p:'p1',role:'Theory-experiment feedback',desc:'Closes the loop between experimental results and theory updates. When an experiment completes, updates proof programme status and triggers new proposals.',reportsTo:['logician'],delegatesTo:[]},
+
+  // P2: Execution (9)
+  {id:'squad-lead',name:'Squad Lead',p:'p2',role:'Execution coordination lead',desc:'Pillar 2 lead. Coordinates all experiment execution. Routes experiments to domain specialists, manages code review, and enforces quality standards.',reportsTo:['agent-zero'],delegatesTo:['test-runner','dev-optimizer','compliance-checker','exp-sn','exp-kg','exp-mol','exp-sql','exp-dl']},
+  {id:'test-runner',name:'Test Runner',p:'p2',role:'Test execution engine',desc:'Runs test suites and experiment scripts. Manages test fixtures, captures stdout/stderr, reports pass/fail with evidence. Handles GPU and CPU test modes.',reportsTo:['squad-lead'],delegatesTo:[]},
+  {id:'dev-optimizer',name:'Dev Optimizer',p:'p2',role:'Code optimization',desc:'Reviews experiment code for performance, memory efficiency, and correctness. Suggests optimizations for GPU utilization and batch processing.',reportsTo:['squad-lead'],delegatesTo:[]},
+  {id:'compliance-checker',name:'Compliance Checker',p:'p2',role:'Standards compliance',desc:'Verifies experiment code meets repository standards: seeds are set, configs are logged, results are JSON-serializable, and scripts have --fast mode.',reportsTo:['squad-lead'],delegatesTo:[]},
+  {id:'exp-sn',name:'Experimentalist S_n',p:'p2',role:'S_n experiments',desc:'Domain experimentalist for symmetric group. Runs S_n-specific LoRA training, AQL decoding, and permutation representation experiments.',reportsTo:['squad-lead'],delegatesTo:[]},
+  {id:'exp-kg',name:'Experimentalist KG',p:'p2',role:'KG experiments',desc:'Domain experimentalist for knowledge graphs. Runs KG triple training, WTM density measurement, and graph-structure experiments.',reportsTo:['squad-lead'],delegatesTo:[]},
+  {id:'exp-mol',name:'Experimentalist Mol',p:'p2',role:'Molecular experiments',desc:'Domain experimentalist for molecular SMILES. Runs molecular LoRA training, chemical property prediction, and SMILES tokenization experiments.',reportsTo:['squad-lead'],delegatesTo:[]},
+  {id:'exp-sql',name:'Experimentalist SQL',p:'p2',role:'SQL experiments',desc:'Domain experimentalist for text-to-SQL. Runs SQL generation training, schema grounding experiments, and query accuracy benchmarks.',reportsTo:['squad-lead'],delegatesTo:[]},
+  {id:'exp-dl',name:'Experimentalist DL',p:'p2',role:'DL experiments',desc:'Domain experimentalist for description logic. Runs DL reasoning training, concept classification experiments, and ontology benchmarks.',reportsTo:['squad-lead'],delegatesTo:[]},
+
+  // P3: Infrastructure (13)
+  {id:'pipeline-runner',name:'Pipeline Runner',p:'p3',role:'CI/CD orchestration lead',desc:'Pillar 3 lead. Manages the full deployment pipeline: pod provisioning, environment setup, experiment execution, results collection, and teardown.',reportsTo:['agent-zero'],delegatesTo:['safety-gate','pod-manager','env-manager','health-monitor','debugger','error-logger','log-synthesizer','notification-hub','micro-injector','compliance-auditor','tools-mapper','lessons-learned']},
+  {id:'safety-gate',name:'Safety Gate',p:'p3',role:'Pre-deployment safety checks',desc:'Validates every deployment against safety rules: single-pod limit, credential hygiene, disk space, model compatibility, and cost caps before any GPU is provisioned.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'pod-manager',name:'Pod Manager',p:'p3',role:'RunPod lifecycle management',desc:'Manages RunPod GPU pod lifecycle via GraphQL API. Creates, monitors, and terminates pods. Enforces single-pod policy and handles DC availability fallbacks.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'env-manager',name:'Env Manager',p:'p3',role:'Environment setup',desc:'Sets up experiment environments: pip installs, model downloads, credential injection, volume mounts, and CUDA verification on fresh pods.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'health-monitor',name:'Health Monitor',p:'p3',role:'System health monitoring',desc:'Monitors GPU utilization, memory, disk, and experiment progress. Outputs JSON health reports every 60 seconds. Triggers alerts on anomalies.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'debugger',name:'Debugger',p:'p3',role:'Error diagnosis',desc:'Diagnoses experiment failures by analyzing stack traces, log patterns, and GPU state. Produces root-cause analysis with suggested fixes.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'error-logger',name:'Error Logger',p:'p3',role:'Error tracking and KB',desc:'Maintains the Error Knowledge Base. Every error gets a unique ID, category, root cause, resolution, and prevention strategy. Currently 12 entries.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'log-synthesizer',name:'Log Synthesizer',p:'p3',role:'Log analysis and summarization',desc:'Analyzes experiment logs to extract key events, timing breakdowns, and anomalies. Produces structured summaries for the delegation thread log.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'notification-hub',name:'Notification Hub',p:'p3',role:'Alert routing',desc:'Routes notifications to appropriate agents based on severity and type. Manages escalation chains and ensures critical alerts reach Agent Zero.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'micro-injector',name:'Micro Injector',p:'p3',role:'Hot-patch injection',desc:'Injects small code patches into running experiments without full redeployment. Used for config tweaks, logging additions, and emergency fixes.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'compliance-auditor',name:'Compliance Auditor',p:'p3',role:'Audit trail maintenance',desc:'Maintains the complete audit trail: who ran what, when, with which config, and what the result was. Ensures reproducibility documentation.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'tools-mapper',name:'Tools Mapper',p:'p3',role:'Tool discovery and mapping',desc:'Maps available tools, scripts, and utilities across the repository. Helps agents discover what tools exist and how to use them.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+  {id:'lessons-learned',name:'Lessons Learned',p:'p3',role:'Knowledge capture',desc:'Captures lessons from failures, surprises, and successful patterns. Currently 7 entries. Every agent must consult before repeating a known-bad pattern.',reportsTo:['pipeline-runner'],delegatesTo:[]},
+
+  // P4: Application (4)
+  {id:'application-lead',name:'Application Lead',p:'p4',role:'Application coordination lead',desc:'Pillar 4 lead. Translates research outputs into publishable artifacts: benchmark reports, paper drafts, and presentation decks.',reportsTo:['agent-zero'],delegatesTo:['benchmark-runner','paper-drafter','presentation-builder']},
+  {id:'benchmark-runner',name:'Benchmark Runner',p:'p4',role:'Benchmark execution',desc:'Runs standardized benchmarks (MuSiQue, BAMBOOGLE, HellaSwag, ALCE) against GAUGE configurations. Produces comparable metrics with confidence intervals.',reportsTo:['application-lead'],delegatesTo:[]},
+  {id:'paper-drafter',name:'Paper Drafter',p:'p4',role:'Paper writing',desc:'Drafts research papers from experimental results. Handles structure, claims, evidence mapping, and LaTeX formatting. Works with citation-manager for references.',reportsTo:['application-lead'],delegatesTo:[]},
+  {id:'presentation-builder',name:'Presentation Builder',p:'p4',role:'Presentation creation',desc:'Builds presentation decks from research results. Creates reveal.js slides with progressive animations, data visualizations, and narrative structure.',reportsTo:['application-lead'],delegatesTo:[]},
+
+  // P5: Services (19)
+  {id:'services-lead',name:'Services Lead',p:'p5',role:'Services coordination lead',desc:'Pillar 5 lead. Coordinates all utility and content services: writing, visualization, quality checks, knowledge management, and research support across 18 specialist agents.',reportsTo:['agent-zero'],delegatesTo:['research-writer','blog-writer','proofreader','diagram-creator','graph-plotter','figure-exporter','slide-designer','citation-manager','web-researcher','source-scout','corpus-extractor','epistemic-developer','epistemic-synthesizer','obsidian-updater','syntax-checker','format-linter','link-validator','version-checker']},
+  {id:'research-writer',name:'Research Writer',p:'p5',role:'Research writing',desc:'Writes research-grade prose: experiment reports, methodology sections, results analysis. Ensures statistical claims are properly hedged and evidence-backed.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'blog-writer',name:'Blog Writer',p:'p5',role:'Blog content creation',desc:'Transforms technical research into accessible blog posts. Handles audience adaptation, narrative arc, and visual integration for non-specialist readers.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'citation-manager',name:'Citation Manager',p:'p5',role:'Reference management',desc:'Manages BibTeX references, DOI resolution, citation formatting, and cross-reference validation. Ensures all claims have proper academic citations.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'corpus-extractor',name:'Corpus Extractor',p:'p5',role:'Data extraction',desc:'Extracts structured data from research papers, experiment logs, and result files. Produces clean datasets for analysis and visualization.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'diagram-creator',name:'Diagram Creator',p:'p5',role:'Visual diagram creation',desc:'Creates architecture diagrams, flow charts, and system schematics. Produces SVG and PNG outputs for papers and presentations.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'epistemic-developer',name:'Epistemic Developer',p:'p5',role:'Knowledge development',desc:'Develops the epistemic knowledge base: certainty levels, evidence chains, and belief updates. Tracks what is proven vs. conjectured vs. refuted.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'epistemic-synthesizer',name:'Epistemic Synthesizer',p:'p5',role:'Knowledge synthesis',desc:'Synthesizes findings across multiple experiments into coherent narratives. Identifies patterns, contradictions, and emergent insights across tracks.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'figure-exporter',name:'Figure Exporter',p:'p5',role:'Publication figure generation',desc:'Exports publication-quality figures from matplotlib/seaborn plots. Handles DPI, font sizes, color blindness safety, and journal format requirements.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'format-linter',name:'Format Linter',p:'p5',role:'Format validation',desc:'Validates document formatting: markdown structure, LaTeX compilation, heading hierarchy, and consistent styling across all output documents.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'graph-plotter',name:'Graph Plotter',p:'p5',role:'Data visualization',desc:'Creates data visualizations: line plots, scatter plots, heatmaps, confusion matrices. Handles statistical overlays (CIs, significance markers).',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'link-validator',name:'Link Validator',p:'p5',role:'Link checking',desc:'Validates all internal and external links in documents. Checks wiki-links, URLs, file references, and cross-document anchors for broken targets.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'obsidian-updater',name:'Obsidian Updater',p:'p5',role:'Vault synchronization',desc:'Synchronizes research state with the Obsidian vault. Updates track notes, result breakdowns, decision records, and the master index.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'proofreader',name:'Proofreader',p:'p5',role:'Text proofreading',desc:'Proofreads all text output for grammar, spelling, clarity, and technical accuracy. Catches hedging errors and unsupported superlatives.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'slide-designer',name:'Slide Designer',p:'p5',role:'Slide design',desc:'Designs individual presentation slides with layout, typography, and visual hierarchy. Ensures consistent branding and readability.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'source-scout',name:'Source Scout',p:'p5',role:'Source discovery',desc:'Discovers relevant academic papers, datasets, and codebases for research context. Searches arXiv, Semantic Scholar, and HuggingFace.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'syntax-checker',name:'Syntax Checker',p:'p5',role:'Code syntax validation',desc:'Validates Python, YAML, JSON, and LaTeX syntax in generated code and configs. Catches syntax errors before they reach execution.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'version-checker',name:'Version Checker',p:'p5',role:'Dependency version tracking',desc:'Tracks versions of all dependencies (PyTorch, transformers, PEFT, etc). Alerts on breaking changes and compatibility issues.',reportsTo:['services-lead'],delegatesTo:[]},
+  {id:'web-researcher',name:'Web Researcher',p:'p5',role:'Web research',desc:'Conducts web research for background context, competing approaches, and state-of-the-art comparisons. Summarizes findings with source attribution.',reportsTo:['services-lead'],delegatesTo:[]},
+
+  // GAUGE Specialists (12)
+  {id:'sheaf-theorist',name:'Sheaf Theorist',p:'gs',role:'Sheaf Laplacian and spectral gaps',desc:'Theory Council member (epistemic level 5). Expert in sheaf cohomology, Laplacian spectral gaps, global sections, and adapter independence proofs via sheaf-theoretic methods.',reportsTo:['agent-zero'],delegatesTo:['singularity-hunter','scale-theorist']},
+  {id:'aql-architect',name:'AQL Architect',p:'gs',role:'Algebraic Quantization Layer design',desc:'Theory Council member (epistemic level 5). Designs the AQL discretization scheme, codebook construction, nearest-centroid classification, and domain discrimination metrics.',reportsTo:['agent-zero'],delegatesTo:[]},
+  {id:'composition-theorist',name:'Composition Theorist',p:'gs',role:'Pipeline composition and fixed points',desc:'Theory Council member (epistemic level 4). Proves contraction mapping properties, fixed-point convergence, superadditivity bounds, and loop stability conditions.',reportsTo:['agent-zero'],delegatesTo:[]},
+  {id:'wtm-analyst',name:'WTM Analyst',p:'gs',role:'Wormhole Trace Map analysis',desc:'Bridge Council member (epistemic level 4). Analyzes encoder attention density patterns, WTM correlation with format vs. structure, and cross-layer attention flow.',reportsTo:['agent-zero'],delegatesTo:[]},
+  {id:'singularity-hunter',name:'Singularity Hunter',p:'gs',role:'Attention mass singularity detection',desc:'Bridge Council member (epistemic level 3). Detects attention mass singularities in decoder layers, measures Fisher information, entropy profiles, and domain-specific sharpness.',reportsTo:['sheaf-theorist'],delegatesTo:[]},
+  {id:'decoder-strategist',name:'Decoder Strategist',p:'gs',role:'Encoder-decoder asymmetry analysis',desc:'Bridge Council member (epistemic level 3). Analyzes encoder-decoder asymmetry, designs causal mask workarounds, and validates dual-circuit (encoder WTM + decoder CKA) hypothesis.',reportsTo:['agent-zero'],delegatesTo:[]},
+  {id:'benchmark-strategist',name:'Benchmark Strategist',p:'gs',role:'Benchmark design and evaluation',desc:'Applied Council member (epistemic level 3). Designs compositional reasoning benchmarks, ALCE evaluation protocols, RAGChecker scoring, and multi-hop QA test suites.',reportsTo:['agent-zero'],delegatesTo:['security-architect','wryko-moderator']},
+  {id:'scale-theorist',name:'Scale Theorist',p:'gs',role:'Scaling law analysis',desc:'Applied Council member (epistemic level 2). Studies 1B to 72B scaling laws, LoRA rank dynamics across model sizes, and adapter efficiency at scale.',reportsTo:['sheaf-theorist'],delegatesTo:[]},
+  {id:'security-architect',name:'Security Architect',p:'gs',role:'Security and compliance review',desc:'Applied Council member (epistemic level 2). Reviews impenetrable shells, banking-grade proof requirements, compliance boundaries, and adversarial robustness.',reportsTo:['benchmark-strategist'],delegatesTo:[]},
+  {id:'wryko-moderator',name:'Wryko Moderator',p:'gs',role:'Debate facilitation and consensus',desc:'Governance meta-agent. Facilitates multi-agent debates, builds consensus from conflicting specialist opinions, and escalates unresolved contradictions.',reportsTo:['benchmark-strategist'],delegatesTo:[]},
+  {id:'devils-advocate',name:"Devil's Advocate",p:'gs',role:'Assumption probing and challenges',desc:'Governance meta-agent. Probes assumptions, proposes alternative interpretations, identifies edge cases, and stress-tests conclusions before they become accepted.',reportsTo:['agent-zero'],delegatesTo:[]},
+  {id:'epistemic-arbiter',name:'Epistemic Arbiter',p:'gs',role:'Certainty and resolution decisions',desc:'Governance meta-agent. Makes final certainty updates using Bayesian integration. Resolves disputes between specialists and assigns epistemic confidence levels.',reportsTo:['agent-zero'],delegatesTo:[]}
+];
+
+// Build lookup
+const AGENT_MAP = {};
+AGENTS.forEach(a => AGENT_MAP[a.id] = a);
+
+// Build edges from delegatesTo
+const EDGES = [];
+AGENTS.forEach(a => {
+  (a.delegatesTo||[]).forEach(t => {
+    if(AGENT_MAP[t]) EDGES.push([a.id, t]);
+  });
+});
+
+// ============================================================
+//  SVG GRAPH RENDERER
+// ============================================================
+(function(){
+  const svg = document.getElementById('agentSvg');
+  const ns = 'http://www.w3.org/2000/svg';
+  let W, H;
+
+  function resize(){
+    const r = svg.getBoundingClientRect();
+    W = r.width; H = r.height;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  }
+
+  // Pillar layout centers (relative)
+  const pillarLayout = {
+    p0:{cx:0.5,cy:0.08,r:0.04},
+    gs:{cx:0.5,cy:0.34,r:0.16},
+    p1:{cx:0.12,cy:0.42,r:0.12},
+    p2:{cx:0.30,cy:0.70,r:0.10},
+    p3:{cx:0.70,cy:0.70,r:0.14},
+    p4:{cx:0.50,cy:0.92,r:0.08},
+    p5:{cx:0.88,cy:0.42,r:0.14}
+  };
+
+  // Group agents by pillar
+  const byPillar = {};
+  AGENTS.forEach(a => {
+    if(!byPillar[a.p]) byPillar[a.p] = [];
+    byPillar[a.p].push(a);
+  });
+
+  function layoutAll(){
+    Object.keys(byPillar).forEach(p => {
+      const nodes = byPillar[p];
+      const lay = pillarLayout[p];
+      const cx = lay.cx * W, cy = lay.cy * H;
+      const baseR = lay.r * Math.min(W, H);
+      const n = nodes.length;
+
+      nodes.forEach((a, i) => {
+        const isLead = i === 0 && n > 2;
+        if(isLead){
+          a._x = cx; a._y = cy;
+          a._r = p === 'p0' && i === 0 ? 14 : 9;
+        } else {
+          const angle = (2 * Math.PI * i / n) - Math.PI/2;
+          const r = n <= 3 ? baseR * 0.6 : baseR;
+          a._x = cx + r * Math.cos(angle);
+          a._y = cy + r * Math.sin(angle);
+          a._r = 5;
+        }
+      });
+    });
+  }
+
+  // Create defs for glow filters and arrow markers
+  function createDefs(){
+    const defs = document.createElementNS(ns, 'defs');
+
+    // Glow filter
+    const glow = document.createElementNS(ns, 'filter');
+    glow.setAttribute('id','glow');
+    glow.setAttribute('x','-50%');glow.setAttribute('y','-50%');
+    glow.setAttribute('width','200%');glow.setAttribute('height','200%');
+    const blur = document.createElementNS(ns, 'feGaussianBlur');
+    blur.setAttribute('stdDeviation','3');blur.setAttribute('result','blur');
+    const merge = document.createElementNS(ns, 'feMerge');
+    const m1 = document.createElementNS(ns, 'feMergeNode');m1.setAttribute('in','blur');
+    const m2 = document.createElementNS(ns, 'feMergeNode');m2.setAttribute('in','SourceGraphic');
+    merge.appendChild(m1);merge.appendChild(m2);
+    glow.appendChild(blur);glow.appendChild(merge);
+    defs.appendChild(glow);
+
+    // Arrow marker
+    const marker = document.createElementNS(ns, 'marker');
+    marker.setAttribute('id','arrowhead');
+    marker.setAttribute('viewBox','0 0 10 7');
+    marker.setAttribute('refX','10');marker.setAttribute('refY','3.5');
+    marker.setAttribute('markerWidth','6');marker.setAttribute('markerHeight','5');
+    marker.setAttribute('orient','auto');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d','M0,0 L10,3.5 L0,7 Z');
+    path.setAttribute('fill','rgba(255,255,255,0.15)');
+    marker.appendChild(path);
+    defs.appendChild(marker);
+
+    svg.appendChild(defs);
+  }
+
+  // Groups
+  let edgeGroup, dotGroup, nodeGroup, labelGroup;
+
+  function createGroups(){
+    edgeGroup = document.createElementNS(ns, 'g');edgeGroup.setAttribute('class','edges');
+    dotGroup = document.createElementNS(ns, 'g');dotGroup.setAttribute('class','dots');
+    nodeGroup = document.createElementNS(ns, 'g');nodeGroup.setAttribute('class','nodes');
+    labelGroup = document.createElementNS(ns, 'g');labelGroup.setAttribute('class','labels');
+    svg.appendChild(edgeGroup);
+    svg.appendChild(dotGroup);
+    svg.appendChild(nodeGroup);
+    svg.appendChild(labelGroup);
+  }
+
+  // Draw pillar boundary circles (subtle)
+  function drawPillarBounds(){
+    Object.keys(pillarLayout).forEach(p => {
+      const lay = pillarLayout[p];
+      const cx = lay.cx * W, cy = lay.cy * H;
+      const r = lay.r * Math.min(W, H) + 20;
+      const circle = document.createElementNS(ns, 'ellipse');
+      circle.setAttribute('cx', cx);
+      circle.setAttribute('cy', cy);
+      circle.setAttribute('rx', r);
+      circle.setAttribute('ry', r * 0.85);
+      circle.setAttribute('fill', 'none');
+      circle.setAttribute('stroke', COLORS[p]);
+      circle.setAttribute('stroke-opacity', '0.06');
+      circle.setAttribute('stroke-width', '1');
+      circle.setAttribute('stroke-dasharray', '4,4');
+      edgeGroup.appendChild(circle);
+
+      // Pillar label above cluster
+      const text = document.createElementNS(ns, 'text');
+      text.setAttribute('x', cx);
+      text.setAttribute('y', cy - r * 0.85 - 8);
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('fill', COLORS[p]);
+      text.setAttribute('fill-opacity', '0.35');
+      text.setAttribute('font-size', '11');
+      text.setAttribute('font-weight', '600');
+      text.textContent = PILLAR_NAMES[p];
+      labelGroup.appendChild(text);
+    });
+  }
+
+  // Draw edges
+  function drawEdges(){
+    EDGES.forEach(([fromId, toId]) => {
+      const a = AGENT_MAP[fromId], b = AGENT_MAP[toId];
+      if(!a || !b) return;
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', a._x);line.setAttribute('y1', a._y);
+      line.setAttribute('x2', b._x);line.setAttribute('y2', b._y);
+      line.setAttribute('stroke', 'rgba(255,255,255,0.07)');
+      line.setAttribute('stroke-width', '0.8');
+      line.setAttribute('data-from', fromId);
+      line.setAttribute('data-to', toId);
+      edgeGroup.appendChild(line);
+    });
+  }
+
+  // Animated flow dots on Agent Zero edges
+  function createFlowDots(){
+    const azEdges = EDGES.filter(([f]) => f === 'agent-zero');
+    azEdges.forEach(([fromId, toId], i) => {
+      const a = AGENT_MAP[fromId], b = AGENT_MAP[toId];
+      if(!a || !b) return;
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('r', '2.5');
+      circle.setAttribute('fill', COLORS.p0);
+      circle.setAttribute('opacity', '0');
+      circle.setAttribute('data-from', fromId);
+      circle.setAttribute('data-to', toId);
+      circle.setAttribute('data-offset', (i * 0.12).toFixed(2));
+      dotGroup.appendChild(circle);
+    });
+
+    // Also add dots for pillar-lead to children
+    const leadEdges = EDGES.filter(([f]) => {
+      const ag = AGENT_MAP[f];
+      return ag && f !== 'agent-zero' && (ag.delegatesTo||[]).length > 0;
+    });
+    leadEdges.forEach(([fromId, toId], i) => {
+      const a = AGENT_MAP[fromId], b = AGENT_MAP[toId];
+      if(!a || !b) return;
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('r', '1.8');
+      circle.setAttribute('fill', COLORS[a.p]);
+      circle.setAttribute('opacity', '0');
+      circle.setAttribute('data-from', fromId);
+      circle.setAttribute('data-to', toId);
+      circle.setAttribute('data-offset', (i * 0.08).toFixed(2));
+      circle.setAttribute('data-speed', '0.15');
+      dotGroup.appendChild(circle);
+    });
+  }
+
+  // Animate dots
+  let animTime = 0;
+  function animateDots(){
+    animTime += 0.008;
+    const dots = dotGroup.querySelectorAll('circle');
+    dots.forEach(dot => {
+      const fromId = dot.getAttribute('data-from');
+      const toId = dot.getAttribute('data-to');
+      const offset = parseFloat(dot.getAttribute('data-offset'));
+      const speed = parseFloat(dot.getAttribute('data-speed') || '0.25');
+      const a = AGENT_MAP[fromId], b = AGENT_MAP[toId];
+      if(!a || !b) return;
+      const t = ((animTime * speed + offset) % 1);
+      const x = a._x + (b._x - a._x) * t;
+      const y = a._y + (b._y - a._y) * t;
+      dot.setAttribute('cx', x);
+      dot.setAttribute('cy', y);
+      const alpha = t < 0.1 ? t/0.1 : t > 0.85 ? (1-t)/0.15 : 1;
+      dot.setAttribute('opacity', (alpha * 0.6).toFixed(2));
+    });
+    requestAnimationFrame(animateDots);
+  }
+
+  // Draw nodes
+  function drawNodes(){
+    AGENTS.forEach(a => {
+      const g = document.createElementNS(ns, 'g');
+      g.setAttribute('class', 'agent-node');
+      g.setAttribute('data-id', a.id);
+      g.style.cursor = 'pointer';
+
+      // Glow for leads
+      if(a._r >= 9){
+        const glow = document.createElementNS(ns, 'circle');
+        glow.setAttribute('cx', a._x);glow.setAttribute('cy', a._y);
+        glow.setAttribute('r', a._r + 8);
+        glow.setAttribute('fill', COLORS[a.p]);
+        glow.setAttribute('opacity', '0.08');
+        g.appendChild(glow);
+      }
+
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('cx', a._x);circle.setAttribute('cy', a._y);
+      circle.setAttribute('r', a._r);
+      circle.setAttribute('fill', COLORS[a.p]);
+      circle.setAttribute('stroke', 'rgba(0,0,0,0.3)');
+      circle.setAttribute('stroke-width', '0.5');
+      g.appendChild(circle);
+
+      // Label - always show for readability
+      const text = document.createElementNS(ns, 'text');
+      text.setAttribute('x', a._x);
+      text.setAttribute('y', a._y - a._r - 4);
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('fill', 'rgba(255,255,255,0.55)');
+      text.setAttribute('font-size', a._r >= 9 ? '10' : '7.5');
+      text.setAttribute('font-weight', a._r >= 9 ? '700' : '400');
+      // Shorten long names
+      let label = a.name;
+      if(label.length > 16) label = label.replace('Experimentalist','Exp').replace('Epistemic ','Ep.').replace('Compliance ','Comp.');
+      text.textContent = label;
+      g.appendChild(text);
+
+      // Interaction
+      g.addEventListener('mouseenter', () => highlightAgent(a.id));
+      g.addEventListener('mouseleave', () => unhighlightAll());
+      g.addEventListener('click', () => openSidePanel(a.id));
+
+      nodeGroup.appendChild(g);
+    });
+  }
+
+  // Highlight
+  function highlightAgent(id){
+    const connected = new Set([id]);
+    EDGES.forEach(([f,t]) => {
+      if(f === id || t === id){connected.add(f);connected.add(t);}
+    });
+    nodeGroup.querySelectorAll('.agent-node').forEach(g => {
+      const gid = g.getAttribute('data-id');
+      g.style.opacity = connected.has(gid) ? '1' : '0.15';
+    });
+    edgeGroup.querySelectorAll('line').forEach(l => {
+      const f = l.getAttribute('data-from'), t = l.getAttribute('data-to');
+      if(f === id || t === id){
+        l.setAttribute('stroke','rgba(255,255,255,0.3)');
+        l.setAttribute('stroke-width','1.5');
+      } else {
+        l.setAttribute('stroke','rgba(255,255,255,0.02)');
+        l.setAttribute('stroke-width','0.5');
+      }
+    });
+  }
+
+  function unhighlightAll(){
+    nodeGroup.querySelectorAll('.agent-node').forEach(g => g.style.opacity = '1');
+    edgeGroup.querySelectorAll('line').forEach(l => {
+      l.setAttribute('stroke','rgba(255,255,255,0.07)');
+      l.setAttribute('stroke-width','0.8');
+    });
+  }
+
+  // Legend
+  function buildLegend(){
+    const legend = document.getElementById('graphLegend');
+    Object.keys(PILLAR_NAMES).forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'legend-item';
+      item.innerHTML = `<div class="legend-dot" style="background:${COLORS[p]}"></div>${PILLAR_NAMES[p]} (${(byPillar[p]||[]).length})`;
+      item.addEventListener('click', () => {
+        // Flash that pillar
+        const ids = new Set((byPillar[p]||[]).map(a=>a.id));
+        nodeGroup.querySelectorAll('.agent-node').forEach(g => {
+          g.style.opacity = ids.has(g.getAttribute('data-id')) ? '1' : '0.1';
+        });
+        setTimeout(unhighlightAll, 2000);
+      });
+      legend.appendChild(item);
+    });
+  }
+
+  function init(){
+    resize();
+    createDefs();
+    createGroups();
+    layoutAll();
+    drawPillarBounds();
+    drawEdges();
+    createFlowDots();
+    drawNodes();
+    buildLegend();
+    animateDots();
+  }
+
+  window.addEventListener('resize', () => {
+    // Rebuild on resize
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+    resize();
+    createDefs();
+    createGroups();
+    layoutAll();
+    drawPillarBounds();
+    drawEdges();
+    createFlowDots();
+    drawNodes();
+  });
+
+  init();
+})();
+
+// ============================================================
+//  SIDE PANEL
+// ============================================================
+function openSidePanel(id){
+  const a = AGENT_MAP[id];
+  if(!a) return;
+  const panel = document.getElementById('sidePanel');
+  document.getElementById('spName').textContent = a.name;
+  document.getElementById('spName').style.color = COLORS[a.p];
+  const pill = document.getElementById('spPillar');
+  pill.textContent = PILLAR_NAMES[a.p];
+  pill.style.background = COLORS[a.p] + '20';
+  pill.style.color = COLORS[a.p];
+  document.getElementById('spRole').textContent = a.role;
+  document.getElementById('spDesc').textContent = a.desc;
+  document.getElementById('spStatus').textContent = 'OPERATIONAL';
+
+  // Reports to
+  const rto = document.getElementById('spReportsTo');
+  rto.innerHTML = '';
+  (a.reportsTo||[]).forEach(rid => {
+    const link = document.createElement('div');
+    link.className = 'sp-link';
+    const ra = AGENT_MAP[rid];
+    link.innerHTML = `<span class="arrow">&#9650;</span> ${ra ? ra.name : rid}`;
+    if(ra) link.addEventListener('click', () => openSidePanel(rid));
+    rto.appendChild(link);
+  });
+
+  // Delegates to
+  const dto = document.getElementById('spDelegatesTo');
+  dto.innerHTML = '';
+  if((a.delegatesTo||[]).length === 0){
+    dto.innerHTML = '<span style="color:var(--dim);font-size:0.8rem">Leaf agent (no delegates)</span>';
+  }
+  (a.delegatesTo||[]).forEach(did => {
+    const link = document.createElement('div');
+    link.className = 'sp-link';
+    const da = AGENT_MAP[did];
+    link.innerHTML = `<span class="arrow">&#9660;</span> ${da ? da.name : did}`;
+    if(da) link.addEventListener('click', () => openSidePanel(did));
+    dto.appendChild(link);
+  });
+
+  panel.classList.add('open');
+}
+
+document.getElementById('spClose').addEventListener('click', () => {
+  document.getElementById('sidePanel').classList.remove('open');
+});
+
+// ============================================================
+//  PIPELINE FLOWS
+// ============================================================
+(function(){
+  const pipelines = [
+    {
+      name:'/convene Pipeline',cls:'pipe-convene',
+      desc:'Activated by the /convene command. Agent Zero enters meeting mode, Pulse Controller gathers agenda items, the Interrogator audits each delegation, and the full debate-to-dispatch cycle runs.',
+      nodes:['User','Agent Zero','Pulse Controller','State Brief','Debate (All Pillars)','Minutes of Meeting','Dispatch to Leads']
+    },
+    {
+      name:'/gauge Pipeline',cls:'pipe-gauge',
+      desc:'Activated by the /gauge command. Agent Zero selects the right GAUGE specialist(s) based on the query domain, who gather evidence, run analysis, and synthesize a response through the Wryko Moderator.',
+      nodes:['User','Agent Zero','Wryko Moderator','Specialist(s)','Evidence Gathering','Epistemic Arbiter','Synthesized Response']
+    },
+    {
+      name:'GPU Experiment Pipeline',cls:'pipe-gpu',
+      desc:'Triggered when an experiment needs GPU compute. Pipeline Runner provisions a pod, sets up the environment, runs the experiment, collects results, and tears down. Health Monitor watches throughout.',
+      nodes:['Agent Zero','Squad Lead','Pipeline Runner','Safety Gate','Pod Manager','Env Manager','Experiment Run','Health Monitor','Results + Teardown']
+    },
+    {
+      name:'Theory Pipeline',cls:'pipe-theory',
+      desc:'Triggered when a proof step needs work. The Logician assesses the gap, Planner sequences the work, domain Logicians execute, LTTA tracks progress, and the Feedback Loop closes the theory-experiment cycle.',
+      nodes:['Agent Zero','Logician','Logician Planner','Domain Logician(s)','LTTA','Proposal Agent','Feedback Loop']
+    },
+    {
+      name:'Services Pipeline',cls:'pipe-services',
+      desc:'Triggered when output needs publishing. Services Lead routes to the right specialist: writers for prose, plotters for figures, exporters for publication-ready assets, and validators for quality checks.',
+      nodes:['Agent Zero','Services Lead','Writer / Plotter / Designer','Citation Manager','Format Linter','Proofreader','Published Output']
+    }
+  ];
+
+  const grid = document.getElementById('pipelineGrid');
+  pipelines.forEach((pipe, pi) => {
+    const card = document.createElement('div');
+    card.className = `glass pipeline-card ${pipe.cls} fade-in`;
+    let html = `<div class="pipeline-name">${pipe.name}</div>`;
+    html += `<div class="pipeline-desc">${pipe.desc}</div>`;
+    html += '<div class="pipeline-flow">';
+    pipe.nodes.forEach((node, ni) => {
+      html += `<div class="pf-node">${node}</div>`;
+      if(ni < pipe.nodes.length - 1){
+        html += `<div class="pf-arrow"><div class="pf-dot" style="animation-delay:${(ni*0.3).toFixed(1)}s"></div></div>`;
+      }
+    });
+    html += '</div>';
+    card.innerHTML = html;
+    grid.appendChild(card);
+  });
+})();
+
+// ============================================================
+//  PILLAR CARDS
+// ============================================================
+(function(){
+  const grid = document.getElementById('pillarGrid');
+  const order = ['p0','p1','p2','p3','p4','p5','gs'];
+  order.forEach(p => {
+    const agents = AGENTS.filter(a => a.p === p);
+    const card = document.createElement('div');
+    card.className = 'glass pillar-card fade-in';
+    card.setAttribute('data-p', p);
+    let html = `<div class="pc-header">
+      <span class="pc-name" style="color:${COLORS[p]}">${PILLAR_NAMES[p]}</span>
+      <span class="pc-count" style="background:${COLORS[p]}20;color:${COLORS[p]}">${agents.length} agents</span>
+    </div>`;
+    html += `<div class="pc-desc">${PILLAR_DESC[p]}</div>`;
+    html += '<div class="pc-agents">';
+    agents.forEach(a => {
+      html += `<div class="pc-agent" style="cursor:pointer" onclick="openSidePanel('${a.id}')">
+        <span class="pc-agent-name" style="color:${COLORS[a.p]}">${a.name}</span>
+        <span class="pc-agent-role">${a.role}</span>
+      </div>`;
+    });
+    html += '</div>';
+    card.innerHTML = html;
+    grid.appendChild(card);
+  });
+})();
+
+// ============================================================
+//  DELEGATION FLOWS (DESIGNED)
+// ============================================================
+(function(){
+  const flows = [
+    {
+      trigger:'"What is the spectral gap of the sheaf Laplacian?"',
+      desc:'A theory question routes through the GAUGE specialist council, from sheaf theorist to evidence gathering to epistemic arbitration.',
+      chain:[
+        {name:'User',color:'#fff'},
+        {name:'Agent Zero',color:COLORS.p0},
+        {name:'Wryko Moderator',color:COLORS.gs},
+        {name:'Sheaf Theorist',color:COLORS.gs},
+        {name:'Singularity Hunter',color:COLORS.gs},
+        {name:'Scale Theorist',color:COLORS.gs},
+        {name:'Epistemic Arbiter',color:COLORS.gs},
+        {name:'Synthesized Answer',color:'#44BB44'}
+      ],
+      label:'GAUGE Specialist Flow'
+    },
+    {
+      trigger:'"Deploy experiment T19 on a B200"',
+      desc:'GPU experiment deployment triggers the full infrastructure pipeline with safety checks, provisioning, execution, monitoring, and results collection.',
+      chain:[
+        {name:'User',color:'#fff'},
+        {name:'Agent Zero',color:COLORS.p0},
+        {name:'Squad Lead',color:COLORS.p2},
+        {name:'Pipeline Runner',color:COLORS.p3},
+        {name:'Safety Gate',color:COLORS.p3},
+        {name:'Pod Manager',color:COLORS.p3},
+        {name:'Env Manager',color:COLORS.p3},
+        {name:'Test Runner',color:COLORS.p2},
+        {name:'Health Monitor',color:COLORS.p3},
+        {name:'Log Synthesizer',color:COLORS.p3},
+        {name:'Results Collection',color:'#44BB44'}
+      ],
+      label:'GPU Experiment Flow'
+    },
+    {
+      trigger:'"/convene — 30-minute pulse meeting"',
+      desc:'The convene command triggers a full governance meeting: status gathering across all pillars, structured debate, minutes generation, and task dispatch.',
+      chain:[
+        {name:'User',color:'#fff'},
+        {name:'Agent Zero',color:COLORS.p0},
+        {name:'Pulse Controller',color:COLORS.p0},
+        {name:'All Pillar Leads',color:COLORS.p2},
+        {name:'Interrogator',color:COLORS.p0},
+        {name:'Structured Debate',color:COLORS.p1},
+        {name:'Minutes of Meeting',color:COLORS.p5},
+        {name:'Task Dispatch',color:COLORS.p0}
+      ],
+      label:'Governance Meeting Flow'
+    },
+    {
+      trigger:'"Pod crashed with CUDA OOM on layer 24"',
+      desc:'An error triggers the full diagnostic cascade: debugger analysis, error KB logging, lessons learned capture, and notification escalation.',
+      chain:[
+        {name:'Health Monitor',color:COLORS.p3},
+        {name:'Notification Hub',color:COLORS.p3},
+        {name:'Pipeline Runner',color:COLORS.p3},
+        {name:'Debugger',color:COLORS.p3},
+        {name:'Error Logger',color:COLORS.p3},
+        {name:'Lessons Learned',color:COLORS.p3},
+        {name:'Micro Injector',color:COLORS.p3},
+        {name:'Agent Zero',color:COLORS.p0},
+        {name:'Resolved',color:'#44BB44'}
+      ],
+      label:'Error Cascade Flow'
+    },
+    {
+      trigger:'"Write the Track 17 whitepaper"',
+      desc:'A publication request triggers the full services pipeline: writing, data extraction, figure generation, citation management, proofreading, and formatting.',
+      chain:[
+        {name:'User',color:'#fff'},
+        {name:'Agent Zero',color:COLORS.p0},
+        {name:'Services Lead',color:COLORS.p5},
+        {name:'Research Writer',color:COLORS.p5},
+        {name:'Corpus Extractor',color:COLORS.p5},
+        {name:'Graph Plotter',color:COLORS.p5},
+        {name:'Figure Exporter',color:COLORS.p5},
+        {name:'Citation Manager',color:COLORS.p5},
+        {name:'Proofreader',color:COLORS.p5},
+        {name:'Format Linter',color:COLORS.p5},
+        {name:'Published Paper',color:'#44BB44'}
+      ],
+      label:'Publication Flow'
+    }
+  ];
+
+  const grid = document.getElementById('delegGrid');
+  flows.forEach(flow => {
+    const card = document.createElement('div');
+    card.className = 'glass deleg-card fade-in';
+    let html = `<div class="deleg-trigger">${flow.trigger}</div>`;
+    html += `<div class="deleg-desc">${flow.desc}</div>`;
+    html += '<div class="deleg-chain">';
+    flow.chain.forEach((node, i) => {
+      html += `<div class="deleg-node" style="border-color:${node.color}33;color:${node.color}">${node.name}</div>`;
+      if(i < flow.chain.length - 1) html += '<div class="deleg-arr">&rarr;</div>';
+    });
+    html += '</div>';
+    html += `<div class="deleg-label">Designed Delegation Flow: ${flow.label}</div>`;
+    card.innerHTML = html;
+    grid.appendChild(card);
+  });
+})();
+
+// ============================================================
+//  INTERSECTION OBSERVER (fade-in)
+// ============================================================
+(function(){
+  document.querySelectorAll('.glass,.section-title').forEach(el => el.classList.add('fade-in'));
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if(e.isIntersecting){e.target.classList.add('visible');obs.unobserve(e.target);}
+    });
+  },{threshold:0.05});
+  document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
+})();
+
+// Nav highlight
+(function(){
+  const sections = document.querySelectorAll('section[id]');
+  const navLinks = document.querySelectorAll('.nav a');
+  function onScroll(){
+    let current = '';
+    sections.forEach(s => {
+      if(window.scrollY >= s.offsetTop - 120) current = s.id;
+    });
+    navLinks.forEach(a => {
+      const href = a.getAttribute('href');
+      if(href && href.startsWith('#')){
+        a.classList.toggle('active', href === '#'+current);
+      }
+    });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+})();
+</script>
+</body>
+</html>

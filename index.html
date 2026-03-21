@@ -1,8 +1,40 @@
 <!DOCTYPE html>
-<html><head>
-<meta http-equiv="refresh" content="0;url=gauge-dashboard.html">
-<title>GAUGE Research Dashboard</title>
-</head><body>
-<a href="gauge-dashboard.html">GAUGE Research Dashboard</a>
-<!-- Trigger rebuild -->
-</body></html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Zero — Visualizations</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a1a;color:#e0e0e0;font-family:'Inter',system-ui,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center}
+.container{max-width:800px;padding:40px}
+h1{font-size:2.5rem;background:linear-gradient(135deg,#FFD700,#FF4444,#4488FF,#00CED1,#44BB44,#BB44FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}
+.sub{color:#888;font-size:1.1rem;margin-bottom:48px}
+.cards{display:grid;gap:20px}
+a.card{display:block;padding:24px 28px;border-radius:16px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);text-decoration:none;color:#e0e0e0;transition:all .3s}
+a.card:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.2);transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,0.3)}
+.card h2{font-size:1.3rem;margin-bottom:6px}
+.card p{color:#888;font-size:0.9rem}
+.badge{display:inline-block;font-size:0.7rem;padding:2px 8px;border-radius:99px;margin-left:8px;vertical-align:middle}
+.b1{background:rgba(255,215,0,0.15);color:#FFD700}
+.b2{background:rgba(0,206,209,0.15);color:#00CED1}
+.b3{background:rgba(187,68,255,0.15);color:#BB44FF}
+.b4{background:rgba(68,136,255,0.15);color:#4488FF}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Agent Zero</h1>
+<p class="sub">75 Agents. 7 Pillars. 1 Governance Layer.</p>
+<div class="cards">
+<a class="card" href="gauge-dashboard.html"><h2>GAUGE Dashboard <span class="badge b1">NEW</span></h2><p>Landing page for the redesigned dashboard — links to the agent system (hero) and research results pages</p></a>
+<a class="card" href="gauge-agents.html"><h2>Agent System <span class="badge b1">HERO</span></h2><p>Full 75-agent interactive graph, 5 execution pipelines, 7 pillar cards, designed delegation flows</p></a>
+<a class="card" href="gauge-research.html"><h2>Research Results <span class="badge b2">DATA</span></h2><p>Proof programme (4 stages), experiment results, all 12 tracks, key findings ticker</p></a>
+<a class="card" href="agent-atlas.html"><h2>System Atlas <span class="badge b4">Interactive</span></h2><p>D3.js force graph — explore agents, animated flows, 3 layout modes, cascade demos</p></a>
+<a class="card" href="pipeline-theater.html"><h2>Pipeline Theater <span class="badge b2">Animated</span></h2><p>6 animated flow visualizations — experiment pipeline, GAUGE deliberation, feedback loops</p></a>
+<a class="card" href="presentation.html"><h2>Presentation <span class="badge b3">21 Slides</span></h2><p>Reveal.js deck — full architecture walkthrough with progressive animations</p></a>
+<a class="card" href="architecture-blueprint.html"><h2>Architecture Blueprint <span class="badge b4">Schematic</span></h2><p>Engineering diagram — every agent and connection, print-ready, dark/light toggle</p></a>
+</div>
+</div>
+</body>
+</html>
